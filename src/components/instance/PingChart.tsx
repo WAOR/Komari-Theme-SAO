@@ -24,7 +24,14 @@ import {
 } from "./chartData";
 import { latencyHeatColor, lossHeatColor } from "@/utils/metricTone";
 import { historyChartRangeSeconds, historyCoverageLabel } from "@/utils/historyRange";
-import { reconcilePingMetricStats, resolvePingChartInterval, resolvePingSampleCounts } from "@/utils/pingMetrics";
+import {
+  bucketPingLoss,
+  formatPingTooltipValue,
+  reconcilePingMetricStats,
+  resolvePingChartInterval,
+  resolvePingSampleCounts,
+  type PingLossSample,
+} from "@/utils/pingMetrics";
 import { usePreferences } from "@/hooks/usePreferences";
 import type { PingRecord, PingTaskStats } from "@/types/komari";
 import type { TimedMetricPoint } from "./chartData";
@@ -95,6 +102,84 @@ export function summarizePingRecords(records: PingRecord[]) {
   };
 }
 
+/**
+ * 将单条 Ping 记录映射为详情折线的纵坐标：
+ * - 整点超时（value < 0 或 loss >= 100）始终输出 null，关闭「断点连线」时直接断开；
+ * - 部分丢包（0 < loss < 100）在关闭「断点连线」且该线路存在 0% 丢包样本时同样输出 null，
+ *   让丢包时间段直观断开；开启「断点连线」后恢复为测得延迟并连成连续曲线。
+ */
+export function resolvePingChartPointValue(
+  record: Pick<PingRecord, "value" | "loss">,
+  options: { connectNulls: boolean; breakOnPartialLoss: boolean },
+): number | null {
+  const loss =
+    typeof record.loss === "number" && Number.isFinite(record.loss)
+      ? record.loss
+      : null;
+  if (record.value < 0 || (loss != null && loss >= 100)) {
+    return null;
+  }
+  if (!options.connectNulls && options.breakOnPartialLoss && loss != null && loss > 0) {
+    return null;
+  }
+  return record.value;
+}
+
+/** 高丢包线路上左右两侧均为 null 断点的孤立有效点，在关闭断点连线时补绘小圆点以免完全不可见。 */
+function drawIsolatedPingPoints(u: uPlot, seriesIdx: number) {
+  const series = u.series[seriesIdx];
+  if (!series || !series.show || series.spanGaps) return;
+  const xs = u.data[0];
+  const ys = u.data[seriesIdx];
+  if (!xs || !ys || ys.length === 0) return;
+
+  const ctx = u.ctx;
+  const stroke =
+    typeof series.stroke === "function"
+      ? series.stroke(u, seriesIdx)
+      : series.stroke;
+  ctx.save();
+  ctx.fillStyle = typeof stroke === "string" ? stroke : "#3b82f6";
+  const radius = 2.2 * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
+
+  const i0 = Math.max(0, u.scales.x.min != null ? u.valToIdx(u.scales.x.min) : 0);
+  const i1 = Math.min(
+    ys.length - 1,
+    u.scales.x.max != null ? u.valToIdx(u.scales.x.max) : ys.length - 1,
+  );
+
+  for (let i = i0; i <= i1; i += 1) {
+    const val = ys[i];
+    if (typeof val !== "number" || !Number.isFinite(val)) continue;
+
+    let leftConnected = false;
+    for (let left = i - 1; left >= 0; left -= 1) {
+      const prev = ys[left];
+      if (prev === undefined) continue;
+      leftConnected = typeof prev === "number" && Number.isFinite(prev);
+      break;
+    }
+    if (leftConnected) continue;
+
+    let rightConnected = false;
+    for (let right = i + 1; right < ys.length; right += 1) {
+      const next = ys[right];
+      if (next === undefined) continue;
+      rightConnected = typeof next === "number" && Number.isFinite(next);
+      break;
+    }
+    if (rightConnected) continue;
+
+    const cx = u.valToPos(xs[i], "x", true);
+    const cy = u.valToPos(val, "y", true);
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 const EMPTY_PING_STATS: PingTaskStats[] = [];
 const MAX_RENDER_POINTS = 160;
 // 1 即关闭平滑(smoothByCount 对 <=1 原样返回);保留常量便于调参,非削峰模式当前不平滑。
@@ -131,6 +216,8 @@ export function PingChart({
   const [connectNulls, setConnectNulls] = useState(false);
   const [cutPeak, setCutPeak] = useState(false);
   const chartRef = useRef<uPlot.AlignedData>([[]]);
+  const rawLatencyRef = useRef<Array<Array<number | null | undefined>>>([]);
+  const lossRef = useRef<Array<Array<number | null>>>([]);
   const [tooltip, setTooltip] = useState<ChartTooltipState>({
     show: false,
     left: 0,
@@ -211,9 +298,21 @@ export function PingChart({
     [data],
   );
 
-  const chart = useMemo(() => {
+  const chartBundle = useMemo(() => {
     if (!data?.records.length || !tasks.length) return null;
     const pointMap = new Map<number, TimedMetricPoint>();
+    const rawPointMap = new Map<number, TimedMetricPoint>();
+    const lossSamples = new Map<string, PingLossSample[]>(taskKeys.map((key) => [key, []]));
+    // 仅对存在 0% 丢包样本的线路在部分丢包点断开；若某线路所有点都带轻微常驻丢包，避免整条线被抹空。
+    const zeroLossTaskKeys = new Set<string>();
+    for (const { record } of sortedRecords) {
+      const taskKey = String(record.task_id);
+      if (!taskKeySet.has(taskKey)) continue;
+      const loss = typeof record.loss === "number" && Number.isFinite(record.loss) ? record.loss : 0;
+      if (record.value >= 0 && loss <= 0) {
+        zeroLossTaskKeys.add(taskKey);
+      }
+    }
     const taskIntervals = tasks
       .map((task) => task.interval)
       .filter((value): value is number => typeof value === "number" && value > 0);
@@ -231,13 +330,26 @@ export function PingChart({
     // 升序游标把邻近任务采样合并到同一时间锚点，保持 O(n)。
     let lastAnchor = Number.NEGATIVE_INFINITY;
     for (const { record, time } of sortedRecords) {
-      if (!taskKeySet.has(String(record.task_id))) continue;
+      const taskKey = String(record.task_id);
+      if (!taskKeySet.has(taskKey)) continue;
       const anchor = time - lastAnchor <= tolerance ? lastAnchor : time;
       if (anchor === time) lastAnchor = time;
       const current = pointMap.get(anchor) ?? { time: anchor };
-      // 0 是亚毫秒成功，负值才表示丢包。
-      current[String(record.task_id)] = record.value >= 0 ? record.value : null;
+      current[taskKey] = resolvePingChartPointValue(record, {
+        connectNulls,
+        breakOnPartialLoss: zeroLossTaskKeys.has(taskKey),
+      });
       pointMap.set(anchor, current);
+
+      const rawCurrent = rawPointMap.get(anchor) ?? { time: anchor };
+      rawCurrent[taskKey] = resolvePingChartPointValue(record, {
+        connectNulls: true,
+        breakOnPartialLoss: false,
+      });
+      rawPointMap.set(anchor, rawCurrent);
+
+      const counts = resolvePingSampleCounts(record);
+      lossSamples.get(taskKey)?.push({ time: anchor, lost: counts.lost, total: counts.total });
     }
 
     let chartPoints = [...pointMap.values()].sort((a, b) => a.time - b.time);
@@ -259,19 +371,35 @@ export function PingChart({
     const perTask = taskKeys.map((taskKey) =>
       chartPoints.map((point) => point[taskKey]),
     );
+    const rawPerTask = taskKeys.map((taskKey) =>
+      chartPoints.map((point) => rawPointMap.get(point.time)?.[taskKey]),
+    );
 
     const reduced = downsampleAligned(times, perTask, MAX_RENDER_POINTS, !cutPeak);
+    const rawReduced = downsampleAligned(times, rawPerTask, MAX_RENDER_POINTS, !cutPeak);
     const smoothed = smoothByCount(
       reduced.perTask,
       cutPeak ? SMOOTH_WINDOW_POINTS_PEAK : SMOOTH_WINDOW_POINTS,
     );
 
-    return [reduced.times, ...smoothed] as uPlot.AlignedData;
-  }, [cutPeak, data, sortedRecords, taskKeySet, taskKeys, tasks]);
+    return {
+      data: [reduced.times, ...smoothed] as uPlot.AlignedData,
+      rawLatency: rawReduced.perTask,
+      loss: taskKeys.map((key) =>
+        bucketPingLoss(lossSamples.get(key) ?? [], reduced.times),
+      ),
+    };
+  }, [connectNulls, cutPeak, data, sortedRecords, taskKeySet, taskKeys, tasks]);
+
+  const chart = chartBundle?.data ?? null;
 
   useEffect(() => {
-    if (chart) chartRef.current = chart;
-  }, [chart]);
+    if (chartBundle) {
+      chartRef.current = chartBundle.data;
+      rawLatencyRef.current = chartBundle.rawLatency;
+      lossRef.current = chartBundle.loss;
+    }
+  }, [chartBundle]);
 
   const requestedXRange = useMemo(() => historyChartRangeSeconds(data), [data]);
   const coverageMeta = useMemo(() => {
@@ -330,21 +458,35 @@ export function PingChart({
         visibleTasks
           .map((task) => {
             const taskIndex = taskIndexById.get(task.id) ?? 0;
-            const raw = chartRef.current[taskIndex + 1]?.[idx] as number | null | undefined;
+            const plotted = chartRef.current[taskIndex + 1]?.[idx] as number | null | undefined;
+            const rawLatency = rawLatencyRef.current[taskIndex]?.[idx] as number | null | undefined;
+            const loss = lossRef.current[taskIndex]?.[idx] ?? null;
+            const raw =
+              typeof plotted === "number" && Number.isFinite(plotted)
+                ? plotted
+                : typeof rawLatency === "number" &&
+                    Number.isFinite(rawLatency) &&
+                    !(loss != null && loss >= 100)
+                  ? rawLatency
+                  : null;
             return {
               label: taskLabels.get(task.id) ?? `任务 #${task.id}`,
-              raw: typeof raw === "number" && Number.isFinite(raw) ? raw : null,
+              raw,
+              loss,
               color: taskColors.get(task.id) ?? colorForSeries(taskIndex, tasks.length),
             };
           })
           .sort((a, b) => {
-            if (a.raw == null) return b.raw == null ? 0 : 1;
+            if (a.raw == null && b.raw == null) {
+              return (b.loss ?? -1) - (a.loss ?? -1);
+            }
+            if (a.raw == null) return 1;
             if (b.raw == null) return -1;
             return b.raw - a.raw;
           })
-          .map(({ label, raw, color }) => ({
+          .map(({ label, raw, loss, color }) => ({
             label,
-            value: raw == null ? "—" : `${raw.toFixed(1)} ms`,
+            value: formatPingTooltipValue(raw, loss),
             color,
           })),
     });
@@ -393,6 +535,7 @@ export function PingChart({
           },
           tooltipHooks.onInit,
         ],
+        drawSeries: [drawIsolatedPingPoints],
         destroy: [tooltipHooks.onDestroy],
         setCursor: [tooltipHooks.onSetCursor],
       },

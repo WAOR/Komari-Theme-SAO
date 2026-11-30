@@ -383,6 +383,42 @@ function subscribeToDpr(listener: () => void) {
   };
 }
 
+let resumeRevision = 0;
+const resumeListeners = new Set<() => void>();
+
+function notifyResumeRedraw() {
+  if (typeof document !== "undefined" && document.hidden) return;
+  resumeRevision += 1;
+  for (const listener of resumeListeners) listener();
+}
+
+function currentResumeRevision() {
+  return resumeRevision;
+}
+
+function subscribeToResumeRedraw(listener: () => void) {
+  resumeListeners.add(listener);
+  if (resumeListeners.size === 1) {
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", notifyResumeRedraw);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("pageshow", notifyResumeRedraw);
+    }
+  }
+  return () => {
+    resumeListeners.delete(listener);
+    if (resumeListeners.size === 0) {
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", notifyResumeRedraw);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("pageshow", notifyResumeRedraw);
+      }
+    }
+  };
+}
+
 export function CanvasStrip({
   className,
   height,
@@ -399,6 +435,8 @@ export function CanvasStrip({
   const [width, setWidth] = useState(0);
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
   const dpr = useSyncExternalStore(subscribeToDpr, currentDpr, () => 1);
+  // 移动端浏览器切回前台时可能回收 canvas 位图，通过恢复计数强制重绘。
+  const resumeTick = useSyncExternalStore(subscribeToResumeRedraw, currentResumeRevision, () => 0);
 
   const commitInteraction = (next: CanvasStripInteraction) => {
     interactionRef.current = next;
@@ -457,9 +495,14 @@ export function CanvasStrip({
 
     const unsubscribeWidth = subscribeToWidth(canvas, updateWidth);
     const unsubscribeVisibility = subscribeToVisibility(canvas, setVisible);
-    // 仅旧浏览器的 observer 回退需要主动测量；现代浏览器的首帧不被同步布局读取阻塞。
-    if (typeof ResizeObserver === "undefined") {
-      updateWidth(normalizeWidth(canvas.getBoundingClientRect().width));
+    // 首帧同步补一次测量与视口可见性判定，避免移动端 content-visibility / observer 延迟派发导致方格空白。
+    const rect = canvas.getBoundingClientRect();
+    updateWidth(normalizeWidth(rect.width));
+    if (typeof IntersectionObserver !== "undefined") {
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      if (rect.bottom >= -160 && rect.top <= viewportHeight + 160) {
+        setVisible(true);
+      }
     }
     return () => {
       unsubscribeWidth();
@@ -485,7 +528,7 @@ export function CanvasStrip({
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, width, height);
     draw(ctx, width, height, interaction);
-  }, [dpr, draw, height, interaction, redrawKey, visible, width]);
+  }, [dpr, draw, height, interaction, redrawKey, resumeTick, visible, width]);
 
   const handlePointerLeave = () => {
     if (lastHoverIndexRef.current === null) return;

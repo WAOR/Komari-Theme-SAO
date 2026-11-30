@@ -10,6 +10,7 @@ function createClockStore(intervalMs: number): ClockStore {
   let snapshot = Date.now();
   let bucket = Math.floor(snapshot / intervalMs);
   let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  let resumeListening = false;
 
   const refresh = () => {
     const now = Date.now();
@@ -18,6 +19,13 @@ function createClockStore(intervalMs: number): ClockStore {
     bucket = nextBucket;
     snapshot = now;
     return true;
+  };
+
+  const clearScheduledTimer = () => {
+    if (timer != null) {
+      globalThis.clearTimeout(timer);
+      timer = null;
+    }
   };
 
   const schedule = () => {
@@ -32,6 +40,37 @@ function createClockStore(intervalMs: number): ClockStore {
     }, delay);
   };
 
+  const handleResume = () => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    clearScheduledTimer();
+    if (refresh()) {
+      for (const listener of listeners) listener();
+    }
+    schedule();
+  };
+
+  const attachResumeListeners = () => {
+    if (resumeListening) return;
+    resumeListening = true;
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleResume);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("pageshow", handleResume);
+    }
+  };
+
+  const detachResumeListeners = () => {
+    if (!resumeListening) return;
+    resumeListening = false;
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", handleResume);
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pageshow", handleResume);
+    }
+  };
+
   return {
     subscribe(listener) {
       const changed = refresh();
@@ -41,12 +80,13 @@ function createClockStore(intervalMs: number): ClockStore {
           for (const current of listeners) current();
         });
       }
+      attachResumeListeners();
       schedule();
       return () => {
         listeners.delete(listener);
-        if (listeners.size === 0 && timer != null) {
-          globalThis.clearTimeout(timer);
-          timer = null;
+        if (listeners.size === 0) {
+          clearScheduledTimer();
+          detachResumeListeners();
         }
       };
     },

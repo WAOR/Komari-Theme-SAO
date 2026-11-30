@@ -43,6 +43,72 @@ export function resolvePingSampleCounts(
   return { total, lost, valid: total - lost };
 }
 
+export interface PingLossSample {
+  time: number;
+  lost: number;
+  total: number;
+}
+
+function nearestIndex(sorted: number[], value: number): number {
+  let low = 0;
+  let high = sorted.length - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (sorted[mid] < value) low = mid + 1;
+    else high = mid;
+  }
+  if (low > 0 && Math.abs(sorted[low - 1] - value) <= Math.abs(sorted[low] - value)) {
+    return low - 1;
+  }
+  return low;
+}
+
+/** 将原始丢包样本按样本数加权归并到图表降采样后的时间格上。 */
+export function bucketPingLoss(
+  samples: PingLossSample[],
+  targetTimes: number[],
+): Array<number | null> {
+  const out = new Array<number | null>(targetTimes.length).fill(null);
+  if (targetTimes.length === 0 || samples.length === 0) return out;
+
+  const lost = new Array<number>(targetTimes.length).fill(0);
+  const total = new Array<number>(targetTimes.length).fill(0);
+
+  for (const sample of samples) {
+    if (!Number.isFinite(sample.time) || sample.total <= 0) continue;
+    const index = nearestIndex(targetTimes, sample.time);
+    lost[index] += sample.lost;
+    total[index] += sample.total;
+  }
+
+  for (let index = 0; index < targetTimes.length; index += 1) {
+    if (total[index] > 0) {
+      out[index] = Math.min(100, Math.max(0, (lost[index] / total[index]) * 100));
+    }
+  }
+  return out;
+}
+
+/** 丢包百分比：不足 1% 保留一位小数，其余取整。 */
+export function formatPingLoss(pct: number) {
+  return pct > 0 && pct < 1 ? `${pct.toFixed(1)}%` : `${Math.round(pct)}%`;
+}
+
+/** 详情页 Ping tooltip 单行显示文案：同时呈现丢包率与延迟。 */
+export function formatPingTooltipValue(
+  latencyMs: number | null,
+  lossPct: number | null,
+): string {
+  const isTimeout = latencyMs != null && latencyMs < 0;
+  const hasLoss = lossPct != null && lossPct > 0;
+  if (isTimeout) {
+    return hasLoss ? `超时 (${formatPingLoss(lossPct)} 丢包)` : "超时";
+  }
+  if (latencyMs == null) return hasLoss ? `丢包 ${formatPingLoss(lossPct)}` : "—";
+  const latency = `${latencyMs.toFixed(1)} ms`;
+  return hasLoss ? `丢包 ${formatPingLoss(lossPct)} · ${latency}` : latency;
+}
+
 function pointTimeKey(time: string) {
   const timestamp = Date.parse(time);
   return Number.isFinite(timestamp) ? String(timestamp) : time;

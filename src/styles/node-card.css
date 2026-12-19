@@ -396,8 +396,8 @@
   min-width: 0;
 }
 
-/* 流量配额:label + 剩余在左、used/limit 在右,单行;下方为 18 个 .traffic-quota-segment
-   分段,每段按位置由 trafficQuotaSegmentColor() 内联着色,点亮范围取决于 used fraction。 */
+/* 流量配额:左侧为 label + 可选周期重置倒计时,右侧为 used/limit,单行;下方为 18 个
+   .traffic-quota-segment 分段,点亮范围取决于 used fraction。 */
 .traffic-quota {
   display: flex;
   flex-direction: column;
@@ -407,9 +407,9 @@
 
 .traffic-quota-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -417,29 +417,32 @@
   display: inline-flex;
   flex: 1 1 auto;
   min-width: 0;
-  align-items: baseline;
-  gap: 7px;
+  align-items: center;
+  gap: 6px;
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
+.traffic-quota-label > span:first-of-type {
+  flex: 0 0 auto;
+}
+
+.traffic-quota-cycle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
 .traffic-quota-label svg {
   flex: 0 0 auto;
   align-self: center;
   color: var(--card-icon-muted);
-}
-
-/* 剩余值与 used/limit 文本同样式(同字号/字重/弱化色、不加粗),让整行不喧宾夺
-   主,heat 配色只由进度条承载。 */
-.traffic-quota-remain {
-  flex: 0 0 auto;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .traffic-quota-usage {

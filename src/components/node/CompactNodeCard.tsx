@@ -633,11 +633,22 @@ function CompactTrafficBar({
     ...(trafficHeatSpectrum ? { "--traffic-heat-spectrum": trafficHeatSpectrum } : {}),
   } as CSSProperties;
 
+  const cycle = traffic.cycle;
+  const trafficTitle = [
+    "流量",
+    traffic.typeLabel,
+    traffic.detail,
+    cycle?.summary,
+    uptimeLabel,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div
       className="compact-node-traffic"
       style={style}
-      title={`流量 · ${traffic.typeLabel} · ${traffic.detail}${uptimeLabel ? ` · ${uptimeLabel}` : ""}`}
+      title={trafficTitle}
     >
       <div className={clsx("compact-node-traffic-body", uptimeLabel && "has-uptime")}>
         {uptimeLabel ? (
@@ -645,6 +656,9 @@ function CompactTrafficBar({
             <span className="compact-node-traffic-label">
               <Database size={12} strokeWidth={2.1} />
               <span>流量</span>
+              {cycle?.compactText && (
+                <span className="compact-node-traffic-cycle">{cycle.compactText}</span>
+              )}
             </span>
             <div className="compact-node-gauge-track" aria-hidden />
             <span className="compact-node-traffic-uptime">{uptimeLabel}</span>
@@ -656,6 +670,9 @@ function CompactTrafficBar({
               <span className="compact-node-traffic-label">
                 <Database size={12} strokeWidth={2.1} />
                 <span>流量</span>
+                {cycle?.compactText && (
+                  <span className="compact-node-traffic-cycle">{cycle.compactText}</span>
+                )}
               </span>
               <span className="compact-node-traffic-value">{traffic.detail}</span>
             </div>

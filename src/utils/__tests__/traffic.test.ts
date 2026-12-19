@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeTrafficUsed, resolveTrafficUsage, trafficTypeLabel } from "@/utils/traffic";
+import {
+  computeTrafficUsed,
+  resolveTrafficCycleDisplay,
+  resolveTrafficUsage,
+  trafficTypeLabel,
+} from "@/utils/traffic";
 
 describe("computeTrafficUsed", () => {
   it("reduces up/down per type", () => {
@@ -71,5 +76,59 @@ describe("trafficTypeLabel", () => {
   it("falls back to max label for empty/unknown", () => {
     expect(trafficTypeLabel("")).toBe("上下取大");
     expect(trafficTypeLabel(undefined)).toBe("上下取大");
+  });
+});
+
+describe("resolveTrafficCycleDisplay (Komari 1.7.0)", () => {
+  const now = Date.UTC(2026, 11, 19, 12, 0, 0);
+  const day = 86_400_000;
+
+  it("returns null for legacy or agent mode", () => {
+    expect(resolveTrafficCycleDisplay({}, now)).toBeNull();
+    expect(resolveTrafficCycleDisplay({ mode: "agent" }, now)).toBeNull();
+  });
+
+  it("formats monthly mode with reset countdown and inline label", () => {
+    const display = resolveTrafficCycleDisplay(
+      {
+        mode: "monthly",
+        cycleStart: now - 18 * day,
+        cycleEnd: now + 12 * day,
+      },
+      now,
+    );
+    expect(display).not.toBeNull();
+    expect(display?.modeLabel).toBe("按月统计");
+    expect(display?.resetCountdown).toBe("12天后重置");
+    expect(display?.compactText).toBe("12天后重置");
+    expect(display?.inlineLabel).toContain("12天后重置");
+    expect(display?.summary).toContain("按月统计");
+    expect(display?.summary).toContain("12天后重置");
+  });
+
+  it("formats sub-day, sub-hour, and overdue reset countdowns", () => {
+    expect(
+      resolveTrafficCycleDisplay({ mode: "fixed_days", cycleEnd: now + 6 * 3_600_000 }, now)
+        ?.resetCountdown,
+    ).toBe("6小时后重置");
+    expect(
+      resolveTrafficCycleDisplay({ mode: "fixed_days", cycleEnd: now + 20 * 60_000 }, now)
+        ?.resetCountdown,
+    ).toBe("1小时内重置");
+    expect(
+      resolveTrafficCycleDisplay({ mode: "fixed_days", cycleEnd: now - 1000 }, now)
+        ?.resetCountdown,
+    ).toBe("即将重置");
+  });
+
+  it("formats manual mode without card text and shows readable start-date label on detail", () => {
+    const display = resolveTrafficCycleDisplay(
+      { mode: "manual", cycleStart: now - 10 * day },
+      now,
+    );
+    expect(display?.modeLabel).toBe("手动统计");
+    expect(display?.resetCountdown).toBeNull();
+    expect(display?.compactText).toBeNull();
+    expect(display?.inlineLabel).toContain("起累计");
   });
 });

@@ -1683,18 +1683,35 @@
 
 .instance-info-item.is-stack .instance-info-label {
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: 0;
 }
 
 .instance-info-item.is-stack .instance-info-value {
-  text-align: left;
-  margin-bottom: 6px;
+  text-align: right;
+  margin-bottom: 0;
 }
 
 .instance-info-traffic {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
+}
+
+.instance-info-traffic-head,
+.instance-info-traffic-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.instance-info-cycle-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
 }
 
 .instance-info-note {

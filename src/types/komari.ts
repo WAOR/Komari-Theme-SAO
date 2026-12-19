@@ -83,6 +83,9 @@ export interface NodeRealtime {
   updated_at?: string | number;
 }
 
+/** Komari 1.7.0 服务端流量账本模式：agent（探针上报）| monthly（按月）| fixed_days（固定天数）| manual（手动周期） */
+export type TrafficCycleMode = "agent" | "monthly" | "fixed_days" | "manual";
+
 /** 展示用模型:扁平化的节点信息 + 实时指标 + 在线标志。 */
 export interface NodeMetrics {
   online: boolean | null;
@@ -101,6 +104,10 @@ export interface NodeMetrics {
   trafficDown: number;
   cycleUp?: number | null;
   cycleDown?: number | null;
+  trafficCycleMode?: TrafficCycleMode | null;
+  trafficCycleStart?: number | null;
+  trafficCycleEnd?: number | null;
+  trafficCalibrated?: boolean;
   uptime: number;
   load1: number;
   load5: number;

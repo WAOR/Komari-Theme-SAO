@@ -328,13 +328,28 @@
 
 .compact-node-traffic-label {
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 5px;
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 660;
   line-height: 1.15;
+}
+
+.compact-node-traffic-label > span:first-of-type {
+  flex: 0 0 auto;
+}
+
+.compact-node-traffic-cycle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  font-weight: 500;
 }
 
 .compact-node-traffic-label svg {

@@ -35,7 +35,7 @@
 }
 
 .mini-node-title:hover {
-  color: var(--progress-cpu);
+  color: var(--card-tone-accent);
 }
 
 .mini-node-card.is-offline .mini-node-title,
@@ -60,7 +60,7 @@
 
 .mini-node-os:hover {
   background: var(--fill-tertiary);
-  color: var(--progress-cpu);
+  color: var(--card-tone-accent);
 }
 
 .mini-node-chip-row {
@@ -90,19 +90,19 @@
   align-items: center;
   gap: 4px;
   padding: 0 0.5rem;
-  border: 1px solid rgba(47, 158, 101, 0.22);
-  border: 1px solid color-mix(in srgb, var(--status-success) 22%, transparent);
+  border: 1px solid var(--card-chip-border);
   border-radius: 6px;
-  background: transparent;
-  color: var(--status-success);
+  background: var(--card-chip-bg);
+  color: var(--card-chip-fg);
   font-size: 10px;
-  font-weight: 720;
+  font-weight: 680;
   line-height: 1;
   white-space: nowrap;
 }
 
 .mini-node-price-tag svg {
   flex: 0 0 auto;
+  color: var(--card-icon-muted);
 }
 
 .mini-node-tag-lane {
@@ -163,11 +163,15 @@
   flex: 0 1 auto;
   align-items: center;
   gap: 5px;
-  color: var(--text-secondary);
+  color: var(--card-label-muted);
   font-size: 11px;
   font-weight: 560;
   letter-spacing: 0.02em;
   white-space: nowrap;
+}
+
+.mini-metric-label svg {
+  color: var(--card-icon-muted);
 }
 
 .mini-metric-value {
@@ -248,7 +252,7 @@
 .mini-node-flow-arrow {
   display: inline-flex;
   flex: 0 0 auto;
-  opacity: 0.9;
+  color: var(--card-icon-muted);
 }
 
 .mini-node-flow-row strong {
@@ -295,10 +299,14 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--text-secondary);
+  color: var(--card-label-muted);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+
+.mini-node-health-label svg {
+  color: var(--card-icon-muted);
 }
 
 .mini-node-health-value {
@@ -342,6 +350,17 @@
     filter 150ms ease,
     opacity 150ms ease,
     transform 150ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.mini-health-bar[data-selected="true"] {
+  filter: saturate(1.14) brightness(1.04);
+  opacity: 1;
+  transform: scaleY(1.55);
+}
+
+.mini-health-bars:has(.mini-health-bar[data-selected="true"])
+  .mini-health-bar:not([data-selected="true"]) {
+  opacity: 0.54;
 }
 
 @media (any-hover: hover) and (any-pointer: fine) {

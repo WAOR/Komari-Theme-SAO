@@ -89,6 +89,20 @@ export function trafficUsageColor(fraction: number | null | undefined): string {
   return toHsl(40 - 34 * t, 82 + 4 * t, 52 - 6 * t);
 }
 
+/** 列表配额百分比文本的克制语义色（零硬编码，常规态中性，≥70% 警示，≥90% 危急）。 */
+export function trafficUsageTextColor(
+  fraction: number | null | undefined,
+  unlimited = false,
+): string {
+  if (unlimited || fraction == null || !Number.isFinite(fraction) || fraction < 0.7) {
+    return "var(--text-secondary)";
+  }
+  if (fraction < 0.9) {
+    return "var(--card-tone-warning)";
+  }
+  return "var(--card-tone-danger)";
+}
+
 // 按条上绝对位置在 OKLCH 中插值；紧凑卡的 CSS 光谱镜像同一组色标。
 const TRAFFIC_QUOTA_STOPS = [
   { pos: 0, l: 0.72, c: 0.16, h: 150 }, // 绿
@@ -210,6 +224,13 @@ export function speedRateColorFromBytes(
   metricColors?: SpeedMetricColors,
 ): string {
   return speedRateColor(formatByteRate(bytesPerSec).unit, metricColors);
+}
+
+/** 实时速率文本的低彩度墨水派生色：与 --text-primary 按 --card-ink-mix 混色，确保任意主题与自定义配色均满足 WCAG AA ≥ 4.5:1。 */
+export function speedRateTextColor(unit: string, metricColors?: SpeedMetricColors): string {
+  const raw = speedRateColor(unit, metricColors);
+  if (raw === "var(--text-tertiary)") return raw;
+  return `color-mix(in srgb, ${raw} var(--card-ink-mix, 38%), var(--text-primary))`;
 }
 
 export function resolveCustomLossColor(

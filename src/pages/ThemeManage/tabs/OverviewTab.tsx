@@ -1,12 +1,19 @@
-import { Layers, Palette, Activity, Sparkles, RotateCcw, LayoutGrid } from "lucide-react";
+import { Layers, Palette, Sparkles, RotateCcw, LayoutGrid } from "lucide-react";
 import { clsx } from "clsx";
 import { InstancePanel } from "@/components/instance/InstancePanel";
 import { MatrixPatternEditor } from "@/components/matrix/MatrixPatternEditor";
 import { ToggleRow } from "../components/SettingControls";
 import { BandwidthTierCard } from "../components/BandwidthTierCard";
 import { OverviewCardPool } from "../components/OverviewCardPool";
+import { ClusterCardPool } from "../components/ClusterCardPool";
 import { COLOR_THEME_OPTIONS, BOOT_EFFECT_OPTIONS, BANDWIDTH_TIERS } from "../constants";
-import { persistPalette, STATUS_BAR_PRESETS, type StatusBarPreset } from "@/utils/themeSettings";
+import {
+  persistPalette,
+  STATUS_BAR_PRESETS,
+  normalizeClusterFlipBackMode,
+  type ClusterOverviewMode,
+  type StatusBarPreset,
+} from "@/utils/themeSettings";
 import type { ThemeDraft } from "../types";
 import type { OverviewData } from "@/components/node/OverviewStatCard";
 import type { HourlyTrafficBucket } from "@/utils/trafficStats";
@@ -51,6 +58,15 @@ export function OverviewTab({
     BOOT_EFFECT_OPTIONS.find(
       (e) => e.id === (draft.matrixBootEffect ?? "laser-scan"),
     ) ?? BOOT_EFFECT_OPTIONS[0];
+
+  const clusterFrontMode: ClusterOverviewMode = draft.clusterOverviewMode ?? "nodes";
+  const isClusterFlipEnabled = draft.enableClusterFlip ?? true;
+  const clusterBackMode = normalizeClusterFlipBackMode(
+    draft.clusterFlipBackMode,
+    clusterFrontMode,
+  );
+  const isMatrixSelected =
+    clusterFrontMode === "nodes" || (isClusterFlipEnabled && clusterBackMode === "nodes");
 
   return (
     <div className="flex flex-col gap-6">
@@ -156,224 +172,156 @@ export function OverviewTab({
             handleSave={handleSave}
           />
 
-          {/* 面板 4: 集群状态大盘 */}
-          <InstancePanel
-            id="set-cluster-overview-mode"
-            kicker="大盘"
-            title="集群状态大盘"
-            description="设置首页右侧核心区域的展现形态，以及是否允许 3D 双面翻转。"
-            aside={<Activity size={16} />}
-            titleAction={
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-(--hairline) bg-(--bg-card) text-(--accent-500)">
-                {draft.clusterOverviewMode === "nodes" ? "SAO 方格矩阵" : "SAO 趋势大盘"}
-              </span>
-            }
+          {/* 面板 4: 集群状态大盘（展示卡池 + 闲置卡池，拖拽/点选配置正反面） */}
+          <ClusterCardPool draft={draft} patch={patch} />
+
+          {/* 面板 5: 方格矩阵定制（未选用方格矩阵时自动平滑折叠隐藏） */}
+          <div
+            className="setting-collapsible-panel"
+            data-open={isMatrixSelected ? "true" : "false"}
+            aria-hidden={!isMatrixSelected}
+            inert={!isMatrixSelected}
           >
-            <div className="flex flex-col gap-4">
-              {/* 默认展示形态选择 */}
-              <div className="setting-mode-cards">
-                {[
-                  {
-                    value: "classic" as const,
-                    label: "SAO 趋势大盘",
-                    desc: "用平滑曲线实时展现整体在线率与上下行网络流速。",
-                    icon: Layers,
-                  },
-                  {
-                    value: "nodes" as const,
-                    label: "SAO 方格矩阵",
-                    desc: "每台机器显示为一个方块，一眼看清哪台负载高或掉线。",
-                    icon: LayoutGrid,
-                  },
-                ].map(({ value, label, desc, icon: ModeIcon }) => {
-                  const isActive = (draft.clusterOverviewMode ?? "nodes") === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => patch("clusterOverviewMode", value)}
-                      data-active={isActive ? "true" : "false"}
-                      aria-pressed={isActive}
-                      className="setting-mode-card"
-                    >
-                      <div className="setting-mode-card-head">
-                        <div className="setting-mode-card-title">
-                          <ModeIcon size={15} />
-                          <span>{label}</span>
+            <div className="setting-collapsible-panel-inner">
+              <InstancePanel
+                kicker="矩阵"
+                title="方格矩阵定制"
+                description="定制机架全景矩阵的开屏动效、像素点阵图案与模拟插槽填充。"
+                aside={<LayoutGrid size={16} />}
+              >
+                <div className="flex flex-col gap-4">
+                  {/* 子区块 1: 开屏动效与点阵图案卡片框 */}
+                  <div className="rounded-xl border border-(--hairline) bg-[color-mix(in_srgb,var(--bg-card)_55%,transparent)] p-4 sm:p-5">
+                    <label className="flex items-center justify-between gap-3 cursor-pointer">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-(--text-primary) flex items-center gap-1.5">
+                          <span>开屏动画</span>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                            BOOT INTRO
+                          </span>
                         </div>
-                        <div className="setting-mode-card-radio" aria-hidden="true">
-                          <div className="setting-mode-card-radio-dot" />
-                        </div>
+                        <p className="text-[11px] text-(--text-muted) mt-0.5">
+                          首次打开首页时播放入场动效，随后载入监控数据。
+                        </p>
                       </div>
-                      <div className="setting-mode-card-desc">{desc}</div>
-                    </button>
-                  );
-                })}
-              </div>
+                      <input
+                        type="checkbox"
+                        checked={draft.matrixBootAnimation ?? true}
+                        onChange={(event) => patch("matrixBootAnimation", event.target.checked)}
+                        className="h-4 w-4 shrink-0 accent-(--accent-500)"
+                      />
+                    </label>
 
-              {/* 3D 双面翻转交互开关卡片框 */}
-              <div className="rounded-xl border border-(--hairline) bg-[color-mix(in_srgb,var(--bg-card)_55%,transparent)] p-4 sm:p-5">
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-(--text-primary) flex items-center gap-1.5">
-                      <span>3D 双面翻转交互</span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30">
-                        3D FLIP
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-(--text-muted) mt-0.5">
-                      访客点击卡片可在「趋势大盘」与「方格矩阵」间无缝翻面查看；关闭则仅固定展示上方所选模式。
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={draft.enableClusterFlip ?? true}
-                    onChange={(event) => patch("enableClusterFlip", event.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-(--accent-500)"
-                  />
-                </label>
-              </div>
-            </div>
-          </InstancePanel>
-
-          {/* 面板 5: 方格矩阵定制 */}
-          <InstancePanel
-            kicker="矩阵"
-            title="方格矩阵定制"
-            description="定制机架全景矩阵的开屏动效、像素点阵图案与模拟插槽填充。"
-            aside={<LayoutGrid size={16} />}
-          >
-            <div className="flex flex-col gap-4">
-              {/* 子区块 1: 开屏动效与点阵图案卡片框 */}
-              <div className="rounded-xl border border-(--hairline) bg-[color-mix(in_srgb,var(--bg-card)_55%,transparent)] p-4 sm:p-5">
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-(--text-primary) flex items-center gap-1.5">
-                      <span>开屏动画</span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
-                        BOOT INTRO
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-(--text-muted) mt-0.5">
-                      首次打开首页时播放入场动效，随后载入监控数据。
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={draft.matrixBootAnimation ?? true}
-                    onChange={(event) => patch("matrixBootAnimation", event.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-(--accent-500)"
-                  />
-                </label>
-
-                {(draft.matrixBootAnimation ?? true) && (
-                  <div className="mt-4 pt-4 border-t border-(--hairline) space-y-4">
-                    {/* 动效形式选择 */}
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                    {(draft.matrixBootAnimation ?? true) && (
+                      <div className="mt-4 pt-4 border-t border-(--hairline) space-y-4">
+                        {/* 动效形式选择 */}
                         <div>
-                          <div className="text-xs font-semibold text-(--text-primary) flex items-center gap-1.5">
-                            <span>动效样式</span>
-                            <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${currentBootEffect.badgeClass}`}
-                            >
-                              {currentBootEffect.badge}
-                            </span>
+                          <div className="flex items-center justify-between gap-2 mb-2.5">
+                            <div>
+                              <div className="text-xs font-semibold text-(--text-primary) flex items-center gap-1.5">
+                                <span>动效样式</span>
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${currentBootEffect.badgeClass}`}
+                                >
+                                  {currentBootEffect.badge}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-(--text-muted) mt-0.5">
+                                选择开屏画面的入场动效样式。
+                              </p>
+                            </div>
                           </div>
-                          <p className="text-[11px] text-(--text-muted) mt-0.5">
-                            选择开屏画面的入场动效样式。
-                          </p>
-                        </div>
-                      </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {BOOT_EFFECT_OPTIONS.map((opt) => {
-                          const isSelected = (draft.matrixBootEffect ?? "laser-scan") === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => patch("matrixBootEffect", opt.id)}
-                              data-active={isSelected ? "true" : "false"}
-                              aria-pressed={isSelected}
-                              className="setting-color-theme-card"
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="text-xs font-medium text-(--text-primary) truncate">
-                                      {opt.label}
-                                    </span>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {BOOT_EFFECT_OPTIONS.map((opt) => {
+                              const isSelected = (draft.matrixBootEffect ?? "laser-scan") === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => patch("matrixBootEffect", opt.id)}
+                                  data-active={isSelected ? "true" : "false"}
+                                  aria-pressed={isSelected}
+                                  className="setting-color-theme-card"
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-xs font-medium text-(--text-primary) truncate">
+                                          {opt.label}
+                                        </span>
+                                      </div>
+                                      <span className="text-[10px] text-(--text-muted) block truncate mt-0.5">
+                                        {opt.desc}
+                                      </span>
+                                    </div>
                                   </div>
-                                  <span className="text-[10px] text-(--text-muted) block truncate mt-0.5">
-                                    {opt.desc}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="setting-color-theme-radio" aria-hidden="true">
-                                {isSelected && (
-                                  <div className="setting-color-theme-radio-dot" />
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
+                                  <div className="setting-color-theme-radio" aria-hidden="true">
+                                    {isSelected && (
+                                      <div className="setting-color-theme-radio-dot" />
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* 点阵画板 */}
+                        <MatrixPatternEditor
+                          value={draft.matrixCustomPattern}
+                          userPresets={draft.matrixUserPresets}
+                          colorTheme={draft.matrixColorTheme ?? "aurora"}
+                          bootEffect={draft.matrixBootEffect ?? "laser-scan"}
+                          onApply={async (pattern) => {
+                            patch("matrixCustomPattern", pattern);
+                            try {
+                              await handleSave({ ...draft, matrixCustomPattern: pattern });
+                              showToast("已将点阵图案应用到首页并保存生效");
+                            } catch {
+                              showToast("已应用到画板，请点击右上角保存");
+                            }
+                          }}
+                          onSaveUserPresets={async (presets) => {
+                            patch("matrixUserPresets", presets);
+                            try {
+                              await handleSave({ ...draft, matrixUserPresets: presets });
+                              showToast("用户预设已更新并保存生效");
+                            } catch {
+                              showToast("预设已更新，请点击右上角保存");
+                            }
+                          }}
+                        />
                       </div>
-                    </div>
-
-                    {/* 点阵画板 */}
-                    <MatrixPatternEditor
-                      value={draft.matrixCustomPattern}
-                      userPresets={draft.matrixUserPresets}
-                      colorTheme={draft.matrixColorTheme ?? "aurora"}
-                      bootEffect={draft.matrixBootEffect ?? "laser-scan"}
-                      onApply={async (pattern) => {
-                        patch("matrixCustomPattern", pattern);
-                        try {
-                          await handleSave({ ...draft, matrixCustomPattern: pattern });
-                          showToast("已将点阵图案应用到首页并保存生效");
-                        } catch {
-                          showToast("已应用到画板，请点击右上角保存");
-                        }
-                      }}
-                      onSaveUserPresets={async (presets) => {
-                        patch("matrixUserPresets", presets);
-                        try {
-                          await handleSave({ ...draft, matrixUserPresets: presets });
-                          showToast("用户预设已更新并保存生效");
-                        } catch {
-                          showToast("预设已更新，请点击右上角保存");
-                        }
-                      }}
-                    />
+                    )}
                   </div>
-                )}
-              </div>
 
-              {/* 子区块 2: 模拟数据填充空闲机位插槽卡片框 (告别单纯分割线) */}
-              <div className="rounded-xl border border-(--hairline) bg-[color-mix(in_srgb,var(--bg-card)_55%,transparent)] p-4 sm:p-5">
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-(--text-primary) flex items-center gap-1.5">
-                      <span>模拟数据填充空闲机位插槽</span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-300 border border-blue-500/30">
-                        MOCK FILL
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-(--text-muted) mt-0.5">
-                      开启后，机架方格矩阵中未接入服务器的闲置插槽将使用模拟数据填满，并在运行期间周期性随机变幻「空闲待机」、「活跃传输」与「高吞吐」状态及吞吐速率，令机架方格更显生机灵动。
-                    </p>
+                  {/* 子区块 2: 模拟数据填充空闲机位插槽卡片框 (告别单纯分割线) */}
+                  <div className="rounded-xl border border-(--hairline) bg-[color-mix(in_srgb,var(--bg-card)_55%,transparent)] p-4 sm:p-5">
+                    <label className="flex items-center justify-between gap-3 cursor-pointer">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-(--text-primary) flex items-center gap-1.5">
+                          <span>模拟数据填充空闲机位插槽</span>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-300 border border-blue-500/30">
+                            MOCK FILL
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-(--text-muted) mt-0.5">
+                          开启后，机架方格矩阵中未接入服务器的闲置插槽将使用模拟数据填满，并在运行期间周期性随机变幻「空闲待机」、「活跃传输」与「高吞吐」状态及吞吐速率，令机架方格更显生机灵动。
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={draft.matrixMockFill ?? true}
+                        onChange={(event) => patch("matrixMockFill", event.target.checked)}
+                        className="h-4 w-4 shrink-0 accent-(--accent-500)"
+                      />
+                    </label>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={draft.matrixMockFill ?? true}
-                    onChange={(event) => patch("matrixMockFill", event.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-(--accent-500)"
-                  />
-                </label>
-              </div>
+                </div>
+              </InstancePanel>
             </div>
-          </InstancePanel>
+          </div>
 
           {/* 面板 6: 带宽评级徽章 */}
           <InstancePanel

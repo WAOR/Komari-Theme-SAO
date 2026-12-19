@@ -24,7 +24,7 @@ let cachedResolvedThemeSettings: ResolvedThemeSettings | null = null;
 if (typeof window !== "undefined" && window.localStorage) {
   try {
     window.localStorage.removeItem("komari_theme_settings_cache");
-  } catch {}
+  } catch { }
 }
 
 export function readCachedThemeSettings(): RawThemeSettings {
@@ -78,9 +78,6 @@ export function useThemeSettings(): ThemeSettingsState {
   useEffect(() => {
     if (rawThemePalette && isMatrixColorTheme(rawThemePalette)) {
       persistPalette(rawThemePalette);
-      if (typeof document !== "undefined") {
-        document.documentElement.dataset.palette = rawThemePalette;
-      }
     }
   }, [rawThemePalette]);
 
@@ -97,9 +94,12 @@ export function useThemeSettings(): ThemeSettingsState {
       persistSiteBrandIcon(rawBrandIcon);
     }
   }, [rawBrandIcon]);
-  return useMemo(() => {
+  const resolved = useMemo<ThemeSettingsState>(() => {
     const base = getCachedResolvedThemeSettings(config?.theme_settings);
-    let overrideClusterMode: "classic" | "nodes" | undefined;
+    let overrideClusterMode: "classic" | "nodes" | "worldmap-dotted" | "worldmap-outline" | undefined;
+    let overrideClusterFlipBack: "classic" | "nodes" | "worldmap-dotted" | "worldmap-outline" | undefined;
+    let overrideWorldMapStyle: "dotted" | "outline" | undefined;
+    let overrideWorldMapTintedModes: ("dotted" | "outline")[] | undefined;
     let overrideClusterFlip: boolean | undefined;
     let overridePalette: "default" | "eva" | "divergence" | "aurora" | undefined;
     let overrideVisualMode: "adaptive" | "visual" | "text" | undefined;
@@ -108,10 +108,54 @@ export function useThemeSettings(): ThemeSettingsState {
       const searchParams = new URLSearchParams(window.location.search);
       const clusterParam = searchParams.get("cluster");
       const matrixParam = searchParams.get("matrix");
+      const mapStyleParam = searchParams.get("mapStyle");
+      if (mapStyleParam === "dotted" || mapStyleParam === "outline") {
+        overrideWorldMapStyle = mapStyleParam;
+      }
+
       if (clusterParam === "nodes" || matrixParam === "1") {
         overrideClusterMode = "nodes";
       } else if (clusterParam === "classic") {
         overrideClusterMode = "classic";
+      } else if (clusterParam === "worldmap-outline") {
+        overrideClusterMode = "worldmap-outline";
+      } else if (clusterParam === "worldmap-dotted") {
+        overrideClusterMode = "worldmap-dotted";
+      } else if (clusterParam === "worldmap" || clusterParam === "map") {
+        overrideClusterMode =
+          overrideWorldMapStyle === "outline" ? "worldmap-outline" : "worldmap-dotted";
+      }
+
+      const flipBackParam = searchParams.get("flipBack");
+      if (
+        flipBackParam === "nodes" ||
+        flipBackParam === "classic" ||
+        flipBackParam === "worldmap-dotted" ||
+        flipBackParam === "worldmap-outline"
+      ) {
+        overrideClusterFlipBack = flipBackParam;
+      } else if (flipBackParam === "worldmap" || flipBackParam === "map") {
+        overrideClusterFlipBack =
+          overrideWorldMapStyle === "outline" ? "worldmap-outline" : "worldmap-dotted";
+      }
+
+      if (
+        !overrideClusterMode &&
+        overrideWorldMapStyle &&
+        (base.clusterOverviewMode === "worldmap-dotted" ||
+          base.clusterOverviewMode === "worldmap-outline")
+      ) {
+        overrideClusterMode =
+          overrideWorldMapStyle === "outline" ? "worldmap-outline" : "worldmap-dotted";
+      }
+
+      const mapTintParam = searchParams.get("mapTint");
+      if (mapTintParam === "1" || mapTintParam === "true") {
+        overrideWorldMapTintedModes = ["dotted", "outline"];
+      } else if (mapTintParam === "dotted" || mapTintParam === "outline") {
+        overrideWorldMapTintedModes = [mapTintParam];
+      } else if (mapTintParam === "0" || mapTintParam === "false") {
+        overrideWorldMapTintedModes = [];
       }
 
       const flipParam = searchParams.get("flip");
@@ -140,6 +184,21 @@ export function useThemeSettings(): ThemeSettingsState {
       ...base,
       ...(overrideClusterMode ? { clusterOverviewMode: overrideClusterMode } : {}),
       ...(overrideClusterFlip !== undefined ? { enableClusterFlip: overrideClusterFlip } : {}),
+      ...(overrideWorldMapStyle ? { worldMapStyle: overrideWorldMapStyle } : {}),
+      ...(overrideWorldMapTintedModes !== undefined
+        ? {
+            worldMapTintedModes: overrideWorldMapTintedModes,
+            enableWorldMapTint: overrideWorldMapTintedModes.length > 0,
+          }
+        : {}),
+      ...(overrideClusterFlipBack
+        ? { clusterFlipBackMode: overrideClusterFlipBack }
+        : overrideClusterMode && overrideClusterMode === base.clusterFlipBackMode
+          ? {
+            clusterFlipBackMode:
+              overrideClusterMode === "nodes" ? "classic" : "nodes",
+          }
+          : {}),
       ...(overridePalette ? { matrixColorTheme: overridePalette } : {}),
       ...(overrideVisualMode ? { overviewCardVisualMode: overrideVisualMode } : {}),
       ...(overrideMicroVisual ? { overviewMicroVisualMode: overrideMicroVisual } : {}),
@@ -148,4 +207,12 @@ export function useThemeSettings(): ThemeSettingsState {
       isError,
     };
   }, [config?.theme_settings, hasConfig, isError, isLoading, isReady]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined" && resolved.matrixColorTheme) {
+      document.documentElement.dataset.palette = resolved.matrixColorTheme;
+    }
+  }, [resolved.matrixColorTheme]);
+
+  return resolved;
 }

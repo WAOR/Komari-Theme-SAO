@@ -62,7 +62,7 @@
 }
 
 .compact-node-title:hover {
-  color: var(--progress-cpu);
+  color: var(--card-tone-accent);
 }
 
 .compact-node-card.is-offline .compact-node-title,
@@ -110,7 +110,7 @@
 
 .compact-node-detail-link:hover {
   background: var(--fill-tertiary);
-  color: var(--progress-cpu);
+  color: var(--card-tone-accent);
 }
 
 .compact-node-chip-row {
@@ -200,6 +200,7 @@
 
 .compact-node-gauge-label svg {
   flex: 0 0 auto;
+  color: var(--card-icon-muted);
 }
 
 .compact-node-gauge strong {
@@ -338,6 +339,7 @@
 
 .compact-node-traffic-label svg {
   flex: 0 0 auto;
+  color: var(--card-icon-muted);
 }
 
 .compact-node-traffic-body.has-uptime > .compact-node-traffic-label {
@@ -353,7 +355,7 @@
   min-width: max-content;
   align-items: center;
   justify-content: flex-end;
-  color: var(--status-success);
+  color: var(--card-tone-accent);
   font-size: 11px;
   font-weight: 700;
   text-align: right;
@@ -419,14 +421,15 @@
 .compact-node-info-row-label {
   flex: 0 0 auto;
   gap: calc(4px - var(--ci-shrink) * 0.5px);
-  color: var(--compact-info-row-color, var(--compact-info-color));
+  color: var(--card-label-muted);
 }
 
-/* 图标随小块一起收缩,以免前导字形挤占了数值的空间。 */
+/* 图标统一弱化为中性色并随小块一起收缩,让核心数值承载语义色且不被挤占空间。 */
 .compact-node-info-row-label svg {
   flex: 0 0 auto;
   width: calc(12px - var(--ci-shrink) * 0.6px);
   height: calc(12px - var(--ci-shrink) * 0.6px);
+  color: var(--card-icon-muted);
 }
 
 .compact-node-info-row-value {
@@ -505,10 +508,14 @@
 .compact-node-health-label {
   gap: 5px;
   min-width: 0;
-  color: var(--text-secondary);
+  color: var(--card-label-muted);
   font-size: 11px;
   font-weight: 680;
   line-height: 1.1;
+}
+
+.compact-node-health-label svg {
+  color: var(--card-icon-muted);
 }
 
 .compact-node-health-value {
@@ -544,8 +551,8 @@
   white-space: nowrap;
   pointer-events: none;
   border-radius: 5px;
-  background: color-mix(in srgb, var(--text-primary) 92%, black 8%);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  background: color-mix(in srgb, var(--text-primary) 92%, var(--bg-0) 8%);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--bg-0) 40%, transparent);
   color: var(--surface);
   padding: 4px 7px;
   font-size: 10.5px;
@@ -585,9 +592,20 @@
     transform 150ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+.compact-node-health-bar[data-selected="true"] {
+  filter: saturate(1.14) brightness(1.04);
+  opacity: 1 !important;
+  outline: none;
+  transform: scaleY(1.55);
+}
+
+.compact-node-health-bars:has(.compact-node-health-bar[data-selected="true"])
+  .compact-node-health-bar:not([data-selected="true"]) {
+  opacity: 0.54 !important;
+}
+
 @media (any-hover: hover) and (any-pointer: fine) {
-  .compact-node-health-bar:hover,
-  .compact-node-health-bar[data-selected="true"] {
+  .compact-node-health-bar:hover {
     filter: saturate(1.14) brightness(1.04);
     opacity: 1 !important;
     outline: none;
@@ -596,13 +614,6 @@
 
   .compact-node-health-bars:hover .compact-node-health-bar:not(:hover):not([data-selected="true"]) {
     opacity: 0.54 !important;
-  }
-}
-
-@media (any-hover: none) {
-  .compact-node-health-tooltip,
-  .node-health-hover-tooltip {
-    display: none;
   }
 }
 

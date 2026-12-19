@@ -54,7 +54,18 @@ export const SERVER_CARD_TEMPLATES: readonly ServerCardTemplate[] = [
   "classic",
   "layered",
 ] as const;
-export type ClusterOverviewMode = "classic" | "nodes";
+export type ClusterOverviewMode =
+  | "classic"
+  | "nodes"
+  | "worldmap-dotted"
+  | "worldmap-outline";
+export const CLUSTER_OVERVIEW_MODES: readonly ClusterOverviewMode[] = [
+  "classic",
+  "nodes",
+  "worldmap-dotted",
+  "worldmap-outline",
+] as const;
+export type WorldMapStyle = "dotted" | "outline";
 export type MatrixColorTheme =
   | "default"
   | "eva"
@@ -76,7 +87,7 @@ export function readStoredPalette(): MatrixColorTheme | null {
     try {
       const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
       if (isMatrixColorTheme(raw)) return raw;
-    } catch {}
+    } catch { }
   }
   return memoryPalette;
 }
@@ -86,7 +97,7 @@ export function persistPalette(palette: MatrixColorTheme) {
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.setItem(PALETTE_STORAGE_KEY, palette);
-    } catch {}
+    } catch { }
   }
 }
 
@@ -99,7 +110,7 @@ export function readStoredDarkBrandColor(): boolean | null {
       const raw = localStorage.getItem(DARK_BRAND_COLOR_STORAGE_KEY);
       if (raw === "true") return true;
       if (raw === "false") return false;
-    } catch {}
+    } catch { }
   }
   return memoryDarkBrandColor;
 }
@@ -115,7 +126,7 @@ export function persistDarkBrandColor(enabled: boolean) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("sao:dark-brand-color-change", { detail: enabled }));
       }
-    } catch {}
+    } catch { }
   }
 }
 
@@ -270,10 +281,10 @@ export const STATUS_BAR_PRESETS: readonly StatusBarPreset[] = [
       disk: "#b8e84c",
       load: "#b8e84c",
       swap: "#4d4d4d",
-      speedIdle: "#60289b",
+      speedIdle: "#6d28d9",
       speedLow: "#7c3aed",
-      speedHigh: "#f58d39",
-      speedMax: "#e52c2c",
+      speedHigh: "#8b5cf6",
+      speedMax: "#a78bfa",
       trafficUp: "#60289b",
       trafficDown: "#b8e84c",
     },
@@ -425,8 +436,16 @@ export interface ResolvedThemeSettings {
   mobileNodeViewMode: NodeViewMode;
   serverCardTemplate: ServerCardTemplate;
   clusterOverviewMode: ClusterOverviewMode;
-  /** 是否允许点击集群状态卡片在趋势大盘与方格矩阵之间 3D 双面翻转（默认开启） */
+  /** 是否允许点击集群状态卡片在两种形态之间 3D 双面翻转（默认开启） */
   enableClusterFlip: boolean;
+  /** 3D 双面翻转时的背面形态（保证与正面形态不同） */
+  clusterFlipBackMode: ClusterOverviewMode;
+  /** 全球地图底图风格：抽象点状矩阵（dotted，默认）、经典大陆轮廓（outline） */
+  worldMapStyle: WorldMapStyle;
+  /** 全球地图是否开启主题底图染色（兼容旧字段，优先使用 worldMapTintedModes） */
+  enableWorldMapTint: boolean;
+  /** 开启主题底图染色的地图形态列表（dotted / outline 独立控制，默认空数组） */
+  worldMapTintedModes: WorldMapStyle[];
   matrixColorTheme: MatrixColorTheme;
   matrixMockFill: boolean;
   matrixBootAnimation: boolean;
@@ -498,6 +517,10 @@ export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   serverCardTemplate: "layered",
   clusterOverviewMode: "nodes",
   enableClusterFlip: true,
+  clusterFlipBackMode: "classic",
+  worldMapStyle: "dotted",
+  enableWorldMapTint: false,
+  worldMapTintedModes: [],
   matrixColorTheme: "aurora",
   matrixMockFill: true,
   matrixBootAnimation: true,
@@ -604,16 +627,65 @@ export function normalizeServerCardTemplate(
 }
 
 export function isClusterOverviewMode(value: unknown): value is ClusterOverviewMode {
-  return value === "classic" || value === "nodes";
+  return (
+    value === "classic" ||
+    value === "nodes" ||
+    value === "worldmap-dotted" ||
+    value === "worldmap-outline"
+  );
+}
+
+export function isWorldMapClusterMode(
+  value: unknown,
+): value is "worldmap-dotted" | "worldmap-outline" {
+  return value === "worldmap-dotted" || value === "worldmap-outline";
 }
 
 function normalizeClusterOverviewMode(
   value: unknown,
   fallback: ClusterOverviewMode = DEFAULT_THEME_SETTINGS.clusterOverviewMode,
+  legacyMapStyle: WorldMapStyle = "dotted",
 ): ClusterOverviewMode {
   if (value === "traffic") return "classic";
   if (value === "carousel") return "nodes";
+  if (value === "worldmap") {
+    return legacyMapStyle === "outline" ? "worldmap-outline" : "worldmap-dotted";
+  }
   return isClusterOverviewMode(value) ? value : fallback;
+}
+
+export function getDefaultClusterFlipBackMode(frontMode: ClusterOverviewMode): ClusterOverviewMode {
+  if (frontMode === "nodes") return "classic";
+  if (frontMode === "classic") return "nodes";
+  return "nodes";
+}
+
+export function normalizeClusterFlipBackMode(
+  value: unknown,
+  frontMode: ClusterOverviewMode,
+  legacyMapStyle: WorldMapStyle = "dotted",
+): ClusterOverviewMode {
+  const mapped =
+    value === "worldmap"
+      ? legacyMapStyle === "outline"
+        ? "worldmap-outline"
+        : "worldmap-dotted"
+      : value;
+  if (isClusterOverviewMode(mapped) && mapped !== frontMode) {
+    return mapped;
+  }
+  return getDefaultClusterFlipBackMode(frontMode);
+}
+
+export function isWorldMapStyle(value: unknown): value is WorldMapStyle {
+  return value === "dotted" || value === "outline";
+}
+
+export function normalizeWorldMapStyle(
+  value: unknown,
+  fallback: WorldMapStyle = DEFAULT_THEME_SETTINGS.worldMapStyle,
+): WorldMapStyle {
+  return isWorldMapStyle(value) ? value : fallback;
 }
 
 export function isMatrixColorTheme(value: unknown): value is MatrixColorTheme {
@@ -667,10 +739,10 @@ export function normalizeMatrixUserPresets(val: unknown): UserMatrixPreset[] {
       (item): item is UserMatrixPreset =>
         Boolean(
           item &&
-            typeof item === "object" &&
-            typeof (item as UserMatrixPreset).id === "string" &&
-            typeof (item as UserMatrixPreset).name === "string" &&
-            Array.isArray((item as UserMatrixPreset).indices),
+          typeof item === "object" &&
+          typeof (item as UserMatrixPreset).id === "string" &&
+          typeof (item as UserMatrixPreset).name === "string" &&
+          Array.isArray((item as UserMatrixPreset).indices),
         ),
     )
     .map((item) => ({
@@ -781,28 +853,28 @@ export function normalizePingLossColors(
   const isDivergence = fallbackTheme === "divergence";
   const defaults: PingLossColors = isEva
     ? {
-        zero: "#7c3aed",
-        loss: "#f58d39",
-        low: "#f58d39",
-        medium: "#f58d39",
-        high: "#f58d39",
-      }
+      zero: "#7c3aed",
+      loss: "#f58d39",
+      low: "#f58d39",
+      medium: "#f58d39",
+      high: "#f58d39",
+    }
     : isDivergence
       ? {
-          zero: "#ff7700",
-          loss: "#facc15",
-          low: "#facc15",
-          medium: "#facc15",
-          high: "#facc15",
-        }
+        zero: "#ff7700",
+        loss: "#facc15",
+        low: "#facc15",
+        medium: "#facc15",
+        high: "#facc15",
+      }
       : fallbackTheme === "default"
         ? {
-            zero: "#10b981",
-            loss: "#ef4444",
-            low: "#ef4444",
-            medium: "#ef4444",
-            high: "#ef4444",
-          }
+          zero: "#10b981",
+          loss: "#ef4444",
+          low: "#ef4444",
+          medium: "#ef4444",
+          high: "#ef4444",
+        }
         : DEFAULT_PING_LOSS_COLORS;
 
   if (!val || typeof val !== "object") return defaults;
@@ -882,6 +954,19 @@ export function normalizeCardMetricColors(val: unknown): Record<MetricColorKey, 
     out.load = "#ff7700";
     out.swap = "#ff7700";
   }
+  // 平滑升级：EVA 实时速率四档统一为初号机紫色系阶梯，消除脉冲点紫橙跳色
+  if (
+    out.cpu === "#7c3aed" &&
+    out.speedIdle === "#60289b" &&
+    out.speedLow === "#7c3aed" &&
+    out.speedHigh === "#f58d39" &&
+    out.speedMax === "#e52c2c"
+  ) {
+    out.speedIdle = "#6d28d9";
+    out.speedLow = "#7c3aed";
+    out.speedHigh = "#8b5cf6";
+    out.speedMax = "#a78bfa";
+  }
   return out;
 }
 
@@ -942,6 +1027,23 @@ export function normalizeThemeSettings(
     typeof settings?.enablePingLossHatch === "boolean"
       ? settings.enablePingLossHatch
       : Boolean(isThemeHatch);
+  const resolvedWorldMapStyle = normalizeWorldMapStyle(settings?.worldMapStyle);
+  const resolvedWorldMapTintedModes: WorldMapStyle[] = Array.isArray(settings?.worldMapTintedModes)
+    ? Array.from(
+        new Set(
+          settings.worldMapTintedModes.filter(
+            (m): m is WorldMapStyle => m === "dotted" || m === "outline",
+          ),
+        ),
+      )
+    : settings?.enableWorldMapTint === true
+      ? ["dotted", "outline"]
+      : [];
+  const resolvedClusterOverviewMode = normalizeClusterOverviewMode(
+    settings?.clusterOverviewMode,
+    DEFAULT_THEME_SETTINGS.clusterOverviewMode,
+    resolvedWorldMapStyle,
+  );
 
   return {
     defaultAppearance: normalizeAppearance(settings?.defaultAppearance),
@@ -957,8 +1059,16 @@ export function normalizeThemeSettings(
       settings?.serverCardTemplate,
       DEFAULT_THEME_SETTINGS.serverCardTemplate,
     ),
-    clusterOverviewMode: normalizeClusterOverviewMode(settings?.clusterOverviewMode),
+    clusterOverviewMode: resolvedClusterOverviewMode,
     enableClusterFlip: enabledUnlessFalse(settings?.enableClusterFlip),
+    clusterFlipBackMode: normalizeClusterFlipBackMode(
+      settings?.clusterFlipBackMode,
+      resolvedClusterOverviewMode,
+      resolvedWorldMapStyle,
+    ),
+    worldMapStyle: resolvedWorldMapStyle,
+    enableWorldMapTint: resolvedWorldMapTintedModes.length > 0,
+    worldMapTintedModes: resolvedWorldMapTintedModes,
     matrixColorTheme,
     matrixMockFill: normalizeMatrixMockFill(settings?.matrixMockFill),
     matrixBootAnimation: normalizeMatrixBootAnimation(settings?.matrixBootAnimation),

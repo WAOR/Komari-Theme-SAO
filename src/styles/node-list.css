@@ -7,12 +7,12 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: rgba(235, 239, 244, 0.55);
-  border: 1px solid rgba(0, 0, 0, 0.05);
+  background: color-mix(in srgb, var(--surface-elev-a) 64%, transparent);
+  border: 1px solid var(--border-subtle);
   border-radius: 18px;
   box-shadow:
-    0 2px 12px -2px rgba(0, 0, 0, 0.03),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    0 2px 12px -2px color-mix(in srgb, var(--text-primary) 5%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--surface-a) 85%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   padding: 6px;
@@ -24,11 +24,15 @@
 }
 
 :root[data-appearance="dark"] .node-list-container.is-layered {
-  background: linear-gradient(180deg, rgba(24, 24, 28, 0.85) 0%, rgba(17, 17, 20, 0.85) 100%);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface-a) 86%, transparent) 0%,
+    color-mix(in srgb, var(--surface-elev-a) 88%, transparent) 100%
+  );
+  border-color: var(--border);
   box-shadow:
-    0 4px 20px -2px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 4px 20px -2px color-mix(in srgb, var(--bg-0) 56%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
 .node-list-scroll {
@@ -54,11 +58,11 @@
 
 .node-list.is-layered {
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: color-mix(in srgb, var(--surface-a) 56%, transparent);
+  border: 1px solid color-mix(in srgb, var(--surface-a) 78%, transparent);
   box-shadow:
-    0 2px 8px -2px rgba(0, 0, 0, 0.03),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    0 2px 8px -2px color-mix(in srgb, var(--text-primary) 5%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--surface-a) 90%, transparent);
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   transition:
@@ -68,45 +72,45 @@
 }
 
 :root[data-appearance="dark"] .node-list.is-layered {
-  background: rgba(33, 33, 37, 0.78);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--hover-bg-a) 72%, transparent);
+  border-color: var(--border);
   box-shadow:
-    0 4px 16px -2px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    0 4px 16px -2px color-mix(in srgb, var(--bg-0) 45%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--text-primary) 7%, transparent);
 }
 
 .node-list.is-layered .node-list-head {
-  background: rgba(255, 255, 255, 0.35);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  background: color-mix(in srgb, var(--surface-a) 38%, transparent);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 :root[data-appearance="dark"] .node-list.is-layered .node-list-head {
-  background: rgba(255, 255, 255, 0.035);
-  border-bottom-color: rgba(255, 255, 255, 0.06);
+  background: var(--fill-tertiary);
+  border-bottom-color: var(--border-subtle);
 }
 
 .node-list.is-layered .node-list-row {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 :root[data-appearance="dark"] .node-list.is-layered .node-list-row {
-  border-bottom-color: rgba(255, 255, 255, 0.04);
+  border-bottom-color: var(--border-subtle);
 }
 
 .node-list.is-layered .node-list-row:not(.node-list-head):hover {
-  background: rgba(255, 255, 255, 0.45);
+  background: color-mix(in srgb, var(--surface-a) 48%, transparent);
 }
 
 :root[data-appearance="dark"] .node-list.is-layered .node-list-row:not(.node-list-head):hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--fill-tertiary);
 }
 
 .node-list.is-layered .node-list-row.is-offline {
-  background: rgba(0, 0, 0, 0.02);
+  background: var(--fill-tertiary);
 }
 
 :root[data-appearance="dark"] .node-list.is-layered .node-list-row.is-offline {
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--fill-tertiary) 55%, transparent);
 }
 
 .node-list-row {
@@ -322,7 +326,7 @@
 .node-list-line-icon {
   flex: 0 0 auto;
   display: inline-flex;
-  opacity: 0.85;
+  color: var(--card-icon-muted);
 }
 
 .node-list-line-value {

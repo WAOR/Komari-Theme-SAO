@@ -168,4 +168,63 @@ describe("Early Data prefetch consumption", () => {
       expect.anything(),
     );
   });
+
+  it("does not consume early yesterday_ping (24h) when homepage requests 1h ping overview stats", async () => {
+    getEarlyWindow().__EARLY_DATA__ = {
+      yesterday_ping: {
+        hours: 24,
+        taskIds: [1, 2, 3],
+        promise: Promise.resolve({
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            stats: [
+              {
+                entity_id: "node-1",
+                task_id: 1,
+                name: "电信",
+                total: 1000,
+                valid: 943,
+                loss: 5.7,
+                latest: 159,
+              },
+            ],
+          },
+        }),
+      } as unknown as Promise<unknown>,
+    };
+
+    rpcCallMock.mockImplementation(async (method: string) => {
+      if (method === "public:getPingMetricStats") {
+        return {
+          stats: [
+            {
+              entity_id: "node-1",
+              task_id: 1,
+              name: "电信",
+              total: 60,
+              valid: 60,
+              loss: 0,
+              latest: 156,
+            },
+          ],
+        };
+      }
+      return { series: [] };
+    });
+
+    const { getPingOverviewStats } = await import("@/services/api");
+    const oneHourStats = await getPingOverviewStats(1, [1, 2, 3], { entityIds: ["node-1"] });
+    expect(oneHourStats).toHaveLength(1);
+    expect(oneHourStats[0].loss).toBe(0);
+    // 24h 预加载数据必须保留给真正的 24h 查询消费
+    expect(getEarlyWindow().__EARLY_DATA__?.yesterday_ping).not.toBeNull();
+
+    rpcCallMock.mockClear();
+    const twentyFourHourStats = await getPingOverviewStats(24, [1, 2], { entityIds: ["node-1"] });
+    expect(twentyFourHourStats).toHaveLength(1);
+    expect(twentyFourHourStats[0].loss).toBe(5.7);
+    expect(getEarlyWindow().__EARLY_DATA__?.yesterday_ping).toBeNull();
+    expect(rpcCallMock).not.toHaveBeenCalled();
+  });
 });

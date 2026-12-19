@@ -147,6 +147,19 @@ export function readMetricColorsFromSettings(
     out.load = "#ff7700";
     out.swap = "#ff7700";
   }
+  // 平滑升级：EVA 实时速率四档统一为初号机紫色系阶梯，消除脉冲点紫橙跳色
+  if (
+    out.cpu === "#7c3aed" &&
+    out.speedIdle === "#60289b" &&
+    out.speedLow === "#7c3aed" &&
+    out.speedHigh === "#f58d39" &&
+    out.speedMax === "#e52c2c"
+  ) {
+    out.speedIdle = "#6d28d9";
+    out.speedLow = "#7c3aed";
+    out.speedHigh = "#8b5cf6";
+    out.speedMax = "#a78bfa";
+  }
   return out;
 }
 

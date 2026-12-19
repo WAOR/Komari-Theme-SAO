@@ -209,7 +209,7 @@ function getMockNodes(): NodeInfo[] {
   let sessionNodes = 0;
   try {
     sessionNodes = Number(window.sessionStorage?.getItem("komari_dev_nodes")) || 0;
-  } catch {}
+  } catch { }
   const targetCount = Number(params.get("nodes")) || sessionNodes;
   if (!targetCount || targetCount <= BASE_NODES.length) {
     return BASE_NODES;
@@ -715,8 +715,12 @@ export function installDevMockApi() {
     pingLossColors: { ...DEFAULT_PING_LOSS_COLORS },
     desktopNodeViewMode: "compact",
     mobileNodeViewMode: "compact",
-    clusterOverviewMode: "nodes",
+    clusterOverviewMode: "worldmap-dotted",
     enableClusterFlip: true,
+    clusterFlipBackMode: "nodes",
+    worldMapStyle: "dotted",
+    enableWorldMapTint: false,
+    worldMapTintedModes: [],
     serverCardTemplate: "layered",
     showHomeOverview: true,
     overviewCardVisualMode: "visual",
@@ -756,7 +760,7 @@ export function installDevMockApi() {
         const raw = window.localStorage.getItem(MOCK_STORAGE_KEY);
         if (raw) return JSON.parse(raw) as Record<string, unknown>;
       }
-    } catch {}
+    } catch { }
     return null;
   };
 
@@ -765,7 +769,7 @@ export function installDevMockApi() {
       if (typeof window !== "undefined" && window.localStorage) {
         window.localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(settings));
       }
-    } catch {}
+    } catch { }
   };
 
   const initialStored = readPersistedSettings();
@@ -876,9 +880,9 @@ export function installDevMockApi() {
               : {}),
           ...(new URLSearchParams(window.location.search).get("viewMode")
             ? {
-                desktopNodeViewMode: new URLSearchParams(window.location.search).get("viewMode"),
-                mobileNodeViewMode: new URLSearchParams(window.location.search).get("viewMode"),
-              }
+              desktopNodeViewMode: new URLSearchParams(window.location.search).get("viewMode"),
+              mobileNodeViewMode: new URLSearchParams(window.location.search).get("viewMode"),
+            }
             : {}),
           ...(new URLSearchParams(window.location.search).get("appearance")
             ? { defaultAppearance: new URLSearchParams(window.location.search).get("appearance") }

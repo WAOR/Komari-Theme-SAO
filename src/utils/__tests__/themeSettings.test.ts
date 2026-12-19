@@ -97,12 +97,82 @@ describe("normalizeThemeSettings", () => {
     ).toEqual(["节点A", "uuid-1", "节点B"]);
   });
 
-  it("normalizes clusterOverviewMode correctly across all valid options", () => {
+  it("normalizes clusterOverviewMode correctly across all 4 cards and legacy values", () => {
     expect(normalizeThemeSettings({ clusterOverviewMode: "classic" }).clusterOverviewMode).toBe("classic");
     expect(normalizeThemeSettings({ clusterOverviewMode: "nodes" }).clusterOverviewMode).toBe("nodes");
+    expect(normalizeThemeSettings({ clusterOverviewMode: "worldmap-dotted" }).clusterOverviewMode).toBe("worldmap-dotted");
+    expect(normalizeThemeSettings({ clusterOverviewMode: "worldmap-outline" }).clusterOverviewMode).toBe("worldmap-outline");
+    expect(normalizeThemeSettings({ clusterOverviewMode: "worldmap" }).clusterOverviewMode).toBe("worldmap-dotted");
+    expect(
+      normalizeThemeSettings({ clusterOverviewMode: "worldmap", worldMapStyle: "outline" })
+        .clusterOverviewMode,
+    ).toBe("worldmap-outline");
     expect(normalizeThemeSettings({ clusterOverviewMode: "traffic" as never }).clusterOverviewMode).toBe("classic");
     expect(normalizeThemeSettings({ clusterOverviewMode: "carousel" as never }).clusterOverviewMode).toBe("nodes");
     expect(normalizeThemeSettings({ clusterOverviewMode: "invalid" as never }).clusterOverviewMode).toBe("nodes");
+  });
+
+  it("normalizes clusterFlipBackMode and prevents front/back collision", () => {
+    expect(
+      normalizeThemeSettings({ clusterOverviewMode: "nodes", clusterFlipBackMode: "worldmap-dotted" })
+        .clusterFlipBackMode,
+    ).toBe("worldmap-dotted");
+    expect(
+      normalizeThemeSettings({ clusterOverviewMode: "worldmap-dotted", clusterFlipBackMode: "worldmap-outline" })
+        .clusterFlipBackMode,
+    ).toBe("worldmap-outline");
+    expect(
+      normalizeThemeSettings({ clusterOverviewMode: "nodes", clusterFlipBackMode: "worldmap" })
+        .clusterFlipBackMode,
+    ).toBe("worldmap-dotted");
+    expect(
+      normalizeThemeSettings({ clusterOverviewMode: "worldmap-dotted", clusterFlipBackMode: "classic" })
+        .clusterFlipBackMode,
+    ).toBe("classic");
+    // 背面与正面相同时自动回落到不冲突的默认形态
+    expect(
+      normalizeThemeSettings({ clusterOverviewMode: "worldmap-dotted", clusterFlipBackMode: "worldmap-dotted" })
+        .clusterFlipBackMode,
+    ).toBe("nodes");
+    expect(
+      normalizeThemeSettings({ clusterOverviewMode: "nodes", clusterFlipBackMode: "nodes" })
+        .clusterFlipBackMode,
+    ).toBe("classic");
+    expect(
+      normalizeThemeSettings({ clusterOverviewMode: "classic" }).clusterFlipBackMode,
+    ).toBe("nodes");
+  });
+
+  it("normalizes worldMapStyle with dotted as default", () => {
+    expect(normalizeThemeSettings({}).worldMapStyle).toBe("dotted");
+    expect(normalizeThemeSettings({ worldMapStyle: "dotted" }).worldMapStyle).toBe("dotted");
+    expect(normalizeThemeSettings({ worldMapStyle: "outline" }).worldMapStyle).toBe("outline");
+    expect(normalizeThemeSettings({ worldMapStyle: "invalid" as never }).worldMapStyle).toBe("dotted");
+  });
+
+  it("normalizes worldMapTintedModes independently per map card with legacy fallback", () => {
+    expect(normalizeThemeSettings({}).worldMapTintedModes).toEqual([]);
+    expect(normalizeThemeSettings({}).enableWorldMapTint).toBe(false);
+    expect(
+      normalizeThemeSettings({ worldMapTintedModes: ["dotted"] }).worldMapTintedModes,
+    ).toEqual(["dotted"]);
+    expect(
+      normalizeThemeSettings({ worldMapTintedModes: ["outline"] }).worldMapTintedModes,
+    ).toEqual(["outline"]);
+    expect(
+      normalizeThemeSettings({
+        worldMapTintedModes: ["dotted", "dotted", "invalid" as never],
+      }).worldMapTintedModes,
+    ).toEqual(["dotted"]);
+    // 兼容旧版 enableWorldMapTint: true 自动迁移为两张地图均染色
+    expect(normalizeThemeSettings({ enableWorldMapTint: true }).worldMapTintedModes).toEqual([
+      "dotted",
+      "outline",
+    ]);
+    expect(normalizeThemeSettings({ enableWorldMapTint: false }).worldMapTintedModes).toEqual([]);
+    expect(
+      normalizeThemeSettings({ enableWorldMapTint: "yes" as never }).worldMapTintedModes,
+    ).toEqual([]);
   });
 
   it("normalizes enableClusterFlip correctly with default true", () => {

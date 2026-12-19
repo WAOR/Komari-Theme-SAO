@@ -6533,3 +6533,642 @@ not all and (hover: hover) and (pointer: fine) {
 .home-sort-confirm-btn:active {
   transform: scale(0.97);
 }
+
+
+/* ==========================================================================
+   集群状态大盘 · SAO 全球节点地理分布地图 (ClusterWorldMap)
+   默认关闭染色（data-map-tint="false"）：全配色统一中性灰地图底图，仅点亮城市光点随配色方案变化
+   开启染色（data-map-tint="true"）：4 套 SAO 配色（default / aurora / divergence / eva）完整渲染主题色底罩与陆地染色
+   ========================================================================== */
+
+.mao-worldmap-section {
+  --map-bg: transparent;
+  --map-border: rgba(15, 23, 42, 0.08);
+  --map-grid: rgba(15, 23, 42, 0.06);
+  --map-grid-axis: rgba(15, 23, 42, 0.13);
+  --map-grid-text: rgba(15, 23, 42, 0.42);
+  --map-land-fill: #e5e7eb;
+  --map-land-stroke: rgba(100, 116, 139, 0.36);
+  --map-dot-land: rgba(100, 116, 139, 0.34);
+  --map-dot-online: #58a021;
+  --map-dot-online-halo: rgba(130, 221, 45, 0.34);
+  --map-dot-online-spark: #f4ffe8;
+  --map-dot-partial: #d97706;
+  --map-dot-partial-halo: rgba(245, 158, 11, 0.34);
+  --map-dot-partial-spark: #fef3c7;
+  --map-dot-offline: #dc2626;
+  --map-dot-offline-halo: rgba(239, 68, 68, 0.32);
+  --map-dot-offline-spark: #fee2e2;
+  --map-dot-collar: rgba(255, 255, 255, 0.92);
+
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 8px;
+}
+
+:root[data-appearance="dark"] .mao-worldmap-section {
+  --map-bg: transparent;
+  --map-border: rgba(255, 255, 255, 0.08);
+  --map-grid: rgba(255, 255, 255, 0.06);
+  --map-grid-axis: rgba(255, 255, 255, 0.14);
+  --map-grid-text: rgba(255, 255, 255, 0.4);
+  --map-land-fill: #27272a;
+  --map-land-stroke: rgba(255, 255, 255, 0.22);
+  --map-dot-land: rgba(161, 161, 170, 0.32);
+  --map-dot-partial: #fbbf24;
+  --map-dot-partial-halo: rgba(251, 191, 36, 0.4);
+  --map-dot-offline: #f87171;
+  --map-dot-offline-halo: rgba(248, 113, 113, 0.38);
+  --map-dot-collar: transparent;
+}
+
+/* ---------- 仅点亮城市光点随配色变化（默认未染色态） ---------- */
+
+/* 1. 经典标准 (default) */
+.mao-worldmap-section[data-palette="default"] {
+  --map-dot-online: #059669;
+  --map-dot-online-halo: rgba(16, 185, 129, 0.32);
+  --map-dot-online-spark: #ecfdf5;
+}
+
+:root[data-appearance="dark"] .mao-worldmap-section[data-palette="default"] {
+  --map-dot-online: #10b981;
+  --map-dot-online-halo: rgba(16, 185, 129, 0.42);
+  --map-dot-online-spark: #d1fae5;
+}
+
+/* 2. 云雾抹茶 (aurora) */
+:root[data-appearance="dark"] .mao-worldmap-section[data-palette="aurora"] {
+  --map-dot-online: #82dd2d;
+  --map-dot-online-halo: rgba(130, 221, 45, 0.45);
+  --map-dot-online-spark: #ecffd6;
+}
+
+/* 3. 命运石之门 (divergence) */
+.mao-worldmap-section[data-palette="divergence"] {
+  --map-dot-online: #ea580c;
+  --map-dot-online-halo: rgba(249, 115, 22, 0.32);
+  --map-dot-online-spark: #fff7ed;
+}
+
+:root[data-appearance="dark"] .mao-worldmap-section[data-palette="divergence"] {
+  --map-dot-online: #ff7700;
+  --map-dot-online-halo: rgba(255, 119, 0, 0.44);
+  --map-dot-online-spark: #ffedd5;
+  --map-dot-partial: #facc15;
+  --map-dot-partial-halo: rgba(250, 204, 21, 0.4);
+}
+
+/* 4. EVA 初号机 (eva) */
+.mao-worldmap-section[data-palette="eva"] {
+  --map-dot-online: #7c3aed;
+  --map-dot-online-halo: rgba(124, 58, 237, 0.32);
+  --map-dot-online-spark: #f5f3ff;
+}
+
+:root[data-appearance="dark"] .mao-worldmap-section[data-palette="eva"] {
+  --map-dot-online: #7c3aed;
+  --map-dot-online-halo: rgba(124, 58, 237, 0.52);
+  --map-dot-online-spark: #f5f3ff;
+}
+
+/* ---------- 开启地图染色（data-map-tint="true"）：恢复 4 套配色底罩与陆地/圆点染色 ---------- */
+
+/* 1. 经典标准 (default) — 染色态 */
+.mao-worldmap-section[data-palette="default"][data-map-tint="true"] {
+  --map-bg: #f4faf7;
+  --map-border: rgba(5, 150, 105, 0.18);
+  --map-grid: rgba(15, 76, 58, 0.08);
+  --map-grid-axis: rgba(15, 76, 58, 0.17);
+  --map-grid-text: rgba(15, 76, 58, 0.45);
+  --map-land-fill: #dfeee7;
+  --map-land-stroke: rgba(5, 150, 105, 0.34);
+  --map-dot-land: rgba(15, 118, 90, 0.34);
+}
+
+:root[data-appearance="dark"] .mao-worldmap-section[data-palette="default"][data-map-tint="true"] {
+  --map-bg: #0f1413;
+  --map-border: rgba(16, 185, 129, 0.22);
+  --map-grid: rgba(148, 185, 170, 0.08);
+  --map-grid-axis: rgba(148, 185, 170, 0.18);
+  --map-grid-text: rgba(167, 200, 188, 0.45);
+  --map-land-fill: #1f2926;
+  --map-land-stroke: rgba(52, 211, 153, 0.28);
+  --map-dot-land: rgba(110, 200, 170, 0.32);
+}
+
+/* 2. 云雾抹茶 (aurora) — 染色态 */
+.mao-worldmap-section[data-palette="aurora"][data-map-tint="true"] {
+  --map-bg: #f6faf4;
+  --map-border: rgba(88, 160, 33, 0.18);
+  --map-grid: rgba(65, 92, 58, 0.09);
+  --map-grid-axis: rgba(65, 92, 58, 0.18);
+  --map-grid-text: rgba(65, 92, 58, 0.48);
+  --map-land-fill: #e3eedb;
+  --map-land-stroke: rgba(88, 160, 33, 0.34);
+  --map-dot-land: rgba(88, 138, 56, 0.36);
+}
+
+:root[data-appearance="dark"] .mao-worldmap-section[data-palette="aurora"][data-map-tint="true"] {
+  --map-bg: #101410;
+  --map-border: rgba(130, 221, 45, 0.22);
+  --map-grid: rgba(170, 205, 145, 0.08);
+  --map-grid-axis: rgba(170, 205, 145, 0.18);
+  --map-grid-text: rgba(185, 215, 165, 0.45);
+  --map-land-fill: #222a20;
+  --map-land-stroke: rgba(130, 221, 45, 0.28);
+  --map-dot-land: rgba(155, 215, 115, 0.34);
+}
+
+/* 3. 命运石之门 (divergence) — 染色态 */
+.mao-worldmap-section[data-palette="divergence"][data-map-tint="true"] {
+  --map-bg: #fbf7f3;
+  --map-border: rgba(234, 88, 12, 0.18);
+  --map-grid: rgba(124, 65, 28, 0.08);
+  --map-grid-axis: rgba(124, 65, 28, 0.16);
+  --map-grid-text: rgba(124, 65, 28, 0.46);
+  --map-land-fill: #f0e5db;
+  --map-land-stroke: rgba(234, 88, 12, 0.32);
+  --map-dot-land: rgba(180, 92, 42, 0.34);
+}
+
+:root[data-appearance="dark"] .mao-worldmap-section[data-palette="divergence"][data-map-tint="true"] {
+  --map-bg: #14110e;
+  --map-border: rgba(255, 119, 0, 0.24);
+  --map-grid: rgba(220, 175, 130, 0.08);
+  --map-grid-axis: rgba(220, 175, 130, 0.17);
+  --map-grid-text: rgba(230, 185, 145, 0.45);
+  --map-land-fill: #29221c;
+  --map-land-stroke: rgba(255, 140, 40, 0.28);
+  --map-dot-land: rgba(235, 160, 95, 0.34);
+}
+
+/* 4. EVA 初号机 (eva) — 染色态 */
+.mao-worldmap-section[data-palette="eva"][data-map-tint="true"] {
+  --map-bg: #f7f4fb;
+  --map-border: rgba(96, 40, 155, 0.18);
+  --map-grid: rgba(82, 46, 128, 0.08);
+  --map-grid-axis: rgba(82, 46, 128, 0.17);
+  --map-grid-text: rgba(82, 46, 128, 0.46);
+  --map-land-fill: #eae3f4;
+  --map-land-stroke: rgba(96, 40, 155, 0.32);
+  --map-dot-land: rgba(114, 72, 168, 0.34);
+}
+
+:root[data-appearance="dark"] .mao-worldmap-section[data-palette="eva"][data-map-tint="true"] {
+  --map-bg: #121018;
+  --map-border: rgba(139, 92, 246, 0.24);
+  --map-grid: rgba(185, 165, 230, 0.08);
+  --map-grid-axis: rgba(185, 165, 230, 0.17);
+  --map-grid-text: rgba(196, 181, 253, 0.44);
+  --map-land-fill: #241e31;
+  --map-land-stroke: rgba(167, 139, 250, 0.3);
+  --map-dot-land: rgba(178, 155, 245, 0.34);
+}
+
+.mao-worldmap-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--theme-accent-text, var(--accent-500));
+  background: var(--theme-accent-surface, rgba(16, 185, 129, 0.12));
+  border: 1px solid var(--theme-accent-border, rgba(16, 185, 129, 0.32));
+  cursor: pointer;
+  transition: filter 150ms ease, transform 120ms ease;
+}
+
+.mao-worldmap-filter-chip:hover {
+  filter: brightness(1.06);
+}
+
+/* 移动端及平板使用纯宽度驱动的 padding-top: 31.2% (1000:312) 替代 flex aspect-ratio，彻底消除 3D 翻转切换 position 时的重排上提 */
+.mao-worldmap-stage {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 0;
+  padding-top: 31.2%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--map-border);
+  background: var(--map-bg);
+  overflow: visible;
+  display: block;
+}
+
+.mao-worldmap-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  user-select: none;
+}
+
+@media (max-width: 1179px) {
+  .mao-worldmap-section {
+    flex: none;
+    min-height: 0;
+    height: auto;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 768px) {
+  .mao-worldmap-section {
+    padding: 10px 10px 8px;
+  }
+}
+
+@media (min-width: 1180px) {
+  /* 与 .mao-matrix-section 完全一致地填满 .mao-cluster-pane 100% 高度，翻面零抖动 */
+  .mao-worldmap-section {
+    height: 100%;
+    min-height: 236px;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .mao-worldmap-stage {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    padding-top: 0;
+  }
+}
+
+.mao-worldmap-graticule line,
+.mao-worldmap-graticule path {
+  stroke: var(--map-grid);
+  stroke-width: 0.75;
+  stroke-dasharray: 2.5 3.5;
+}
+
+.mao-worldmap-graticule line.is-axis,
+.mao-worldmap-graticule path.is-axis {
+  stroke: var(--map-grid-axis);
+  stroke-dasharray: 4 3;
+}
+
+.mao-worldmap-graticule text {
+  fill: var(--map-grid-text);
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.mao-worldmap-land {
+  fill: var(--map-land-fill);
+  stroke: var(--map-land-stroke);
+  stroke-width: 0.85;
+  stroke-linejoin: round;
+  transition: fill 200ms ease, stroke 200ms ease;
+}
+
+.mao-worldmap-dots {
+  stroke: var(--map-dot-land);
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  fill: none;
+  transition: stroke 200ms ease;
+}
+
+/* 城市点亮光标 */
+.mao-map-beacon {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 180ms ease;
+}
+
+.mao-map-beacon.is-dimmed {
+  opacity: 0.34;
+}
+
+.mao-map-beacon.is-dimmed:hover,
+.mao-map-beacon.is-dimmed:focus-visible {
+  opacity: 0.92;
+}
+
+.mao-map-beacon-hit {
+  fill: transparent;
+}
+
+.mao-map-beacon-pulse {
+  fill: none;
+  stroke: var(--map-dot-online);
+  stroke-width: 1;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mao-map-beacon-ping 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* 隐藏面或 3D 翻转过程中暂停雷达脉冲动画，避免 SVG 变换层重排引发落定瞬间的像素跳动 */
+.tilted-card__face.is-hidden-face .mao-map-beacon-pulse,
+.tilted-card.is-animating .mao-map-beacon-pulse {
+  animation-play-state: paused;
+}
+
+/* 浅色模式隐藏模糊光雾，改用利落几何细环；深色模式启用真实霓虹径向光晕 */
+.mao-map-beacon-halo {
+  opacity: 0;
+  transition: transform 180ms ease, opacity 180ms ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+:root[data-appearance="dark"] .mao-map-beacon-halo {
+  opacity: 1;
+}
+
+.mao-map-beacon-ring {
+  fill: none;
+  stroke: var(--map-dot-online);
+  stroke-width: 1.15;
+  stroke-opacity: 0.34;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), stroke-opacity 180ms ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+:root[data-appearance="dark"] .mao-map-beacon-ring {
+  opacity: 0;
+}
+
+.mao-map-beacon-core {
+  fill: var(--map-dot-online);
+  stroke: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.14));
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+:root[data-appearance="dark"] .mao-map-beacon-core {
+  filter: none;
+}
+
+.mao-map-beacon-reticle {
+  fill: none;
+  stroke: var(--map-dot-online);
+  stroke-width: 1.25;
+  stroke-dasharray: 3.5 2.5;
+  opacity: 0.9;
+}
+
+.mao-map-beacon.is-partial .mao-map-beacon-pulse,
+.mao-map-beacon.is-partial .mao-map-beacon-ring,
+.mao-map-beacon.is-partial .mao-map-beacon-reticle {
+  stroke: var(--map-dot-partial);
+}
+
+.mao-map-beacon.is-partial .mao-map-beacon-core {
+  fill: var(--map-dot-partial);
+}
+
+.mao-map-beacon.is-offline .mao-map-beacon-pulse,
+.mao-map-beacon.is-offline .mao-map-beacon-ring,
+.mao-map-beacon.is-offline .mao-map-beacon-reticle {
+  stroke: var(--map-dot-offline);
+}
+
+.mao-map-beacon.is-offline .mao-map-beacon-core {
+  fill: var(--map-dot-offline);
+}
+
+.mao-map-beacon:hover .mao-map-beacon-core,
+.mao-map-beacon.is-hovered .mao-map-beacon-core,
+.mao-map-beacon.is-selected .mao-map-beacon-core {
+  transform: scale(1.24);
+}
+
+.mao-map-beacon:hover .mao-map-beacon-ring,
+.mao-map-beacon.is-hovered .mao-map-beacon-ring,
+.mao-map-beacon.is-selected .mao-map-beacon-ring {
+  transform: scale(1.18);
+  stroke-opacity: 0.62;
+}
+
+.mao-map-beacon:hover .mao-map-beacon-halo,
+.mao-map-beacon.is-hovered .mao-map-beacon-halo,
+.mao-map-beacon.is-selected .mao-map-beacon-halo {
+  transform: scale(1.25);
+}
+
+@keyframes mao-map-beacon-ping {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.72;
+  }
+  75%,
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mao-map-beacon-pulse {
+    animation: none;
+    opacity: 0.32;
+  }
+}
+
+/* 悬停城市节点详情浮层 */
+.mao-worldmap-tooltip {
+  position: absolute;
+  z-index: 30;
+  min-width: 176px;
+  max-width: 232px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+.mao-worldmap-tooltip.place-top.align-center {
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+.mao-worldmap-tooltip.place-top.align-left {
+  transform: translate(-12px, calc(-100% - 12px));
+}
+
+.mao-worldmap-tooltip.place-top.align-right {
+  transform: translate(calc(-100% + 12px), calc(-100% - 12px));
+}
+
+.mao-worldmap-tooltip.place-bottom.align-center {
+  transform: translate(-50%, 14px);
+}
+
+.mao-worldmap-tooltip.place-bottom.align-left {
+  transform: translate(-12px, 14px);
+}
+
+.mao-worldmap-tooltip.place-bottom.align-right {
+  transform: translate(calc(-100% + 12px), 14px);
+}
+
+.mao-worldmap-tooltip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.mao-worldmap-tooltip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.mao-worldmap-tooltip-code {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.mao-worldmap-tooltip-stat {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mao-worldmap-tooltip-stat.is-online {
+  color: var(--map-dot-online);
+}
+
+.mao-worldmap-tooltip-stat.is-partial {
+  color: var(--map-dot-partial);
+}
+
+.mao-worldmap-tooltip-stat.is-offline {
+  color: var(--map-dot-offline);
+}
+
+.mao-worldmap-tooltip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mao-worldmap-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.35;
+}
+
+.mao-worldmap-tooltip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.mao-worldmap-tooltip-dot.is-online {
+  background: var(--map-dot-online);
+}
+
+.mao-worldmap-tooltip-dot.is-offline {
+  background: var(--map-dot-offline);
+}
+
+.mao-worldmap-tooltip-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.mao-worldmap-tooltip-metric {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+}
+
+.mao-worldmap-tooltip-more {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  padding-top: 2px;
+}
+
+.mao-worldmap-tooltip-hint {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--hairline);
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+/* 底部图例 */
+.mao-worldmap-footer {
+  gap: 8px;
+}
+
+.mao-worldmap-hint-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mao-worldmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.mao-worldmap-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mao-worldmap-legend-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.mao-worldmap-legend-dot.is-online {
+  background: var(--map-dot-online);
+  box-shadow: 0 0 5px var(--map-dot-online-halo);
+}
+
+.mao-worldmap-legend-dot.is-partial {
+  background: var(--map-dot-partial);
+}
+
+.mao-worldmap-legend-dot.is-offline {
+  background: var(--map-dot-offline);
+}

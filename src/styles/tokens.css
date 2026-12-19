@@ -32,7 +32,7 @@
   --progress-memory: #82dd2d;
   --progress-swap: #82dd2d;
   --progress-disk: #82dd2d;
-  --progress-network: #82dd2d;
+  --progress-network: var(--theme-accent);
   --progress-load: #82dd2d;
   /* compact 卡分段流量条的 heat 曲线 —— 与大卡 OKLCH trafficQuotaSegmentColor()
      的色标一致(metricTone.ts),`in oklch` 插值使各档感知均匀、相邻色不互相污浊。
@@ -85,6 +85,18 @@
   --traffic-down: #2f9e65;
   --status-online: #2f9e65;
   --status-offline: #71717a;
+
+  /* 探针服务器卡片语义配色 Token（纯基于现有 CSS 变量动态派生，全主题亮/暗自动满足 WCAG AA ≥ 4.5:1） */
+  --card-icon-muted: var(--text-tertiary);
+  --card-label-muted: var(--text-secondary);
+  --card-ink-mix: 38%;
+  --card-tone-accent: color-mix(in srgb, var(--theme-accent-text) 72%, var(--text-primary));
+  --card-tone-success: color-mix(in srgb, var(--status-success) 56%, var(--text-primary));
+  --card-tone-warning: color-mix(in srgb, var(--status-warning) 48%, var(--text-primary));
+  --card-tone-danger: color-mix(in srgb, var(--status-error) 78%, var(--text-primary));
+  --card-chip-bg: var(--fill-tertiary);
+  --card-chip-border: var(--border);
+  --card-chip-fg: var(--text-secondary);
 
   /* Radix UI Color Tokens - Light Mode */
   --tag-tomato-bg: rgba(234, 88, 12, 0.12);
@@ -183,7 +195,7 @@
   --progress-memory: #82dd2d;
   --progress-swap: #82dd2d;
   --progress-disk: #82dd2d;
-  --progress-network: #82dd2d;
+  --progress-network: var(--theme-accent);
   --progress-load: #82dd2d;
   /* --traffic-heat-spectrum 不重定义,继承 :root 的 OKLCH heat 曲线(dark 轨道上同样清晰)。 */
 
@@ -215,6 +227,18 @@
   --traffic-down: #10b981;
   --status-online: #10b981;
   --status-offline: #6b7280;
+
+  /* 探针服务器卡片语义配色 Token - 深色模式 */
+  --card-icon-muted: color-mix(in srgb, var(--text-secondary) 78%, var(--surface));
+  --card-label-muted: var(--text-secondary);
+  --card-ink-mix: 36%;
+  --card-tone-accent: color-mix(in srgb, var(--theme-accent-text) 68%, var(--text-secondary));
+  --card-tone-success: color-mix(in srgb, var(--status-success) 64%, var(--text-primary));
+  --card-tone-warning: color-mix(in srgb, var(--status-warning) 68%, var(--text-primary));
+  --card-tone-danger: color-mix(in srgb, var(--status-error) 64%, var(--text-primary));
+  --card-chip-bg: var(--fill-tertiary);
+  --card-chip-border: var(--border);
+  --card-chip-fg: var(--text-secondary);
 
   /* Radix UI Color Tokens - Dark Mode */
   --tag-tomato-bg: rgba(249, 115, 22, 0.18);
@@ -419,4 +443,18 @@
   --theme-accent-glow: rgba(16, 185, 129, 0.35);
   --theme-accent-contrast: #121214;
   --theme-accent-text: #6ee7b7;
+}
+
+/* 局部或根级切换 data-palette 时重新求值卡片语义派生色，确保 4 套配色与后台局部预览均一致生效 */
+:root[data-palette],
+[data-palette] {
+  --card-tone-accent: color-mix(in srgb, var(--theme-accent-text) 72%, var(--text-primary));
+  --progress-network: var(--theme-accent);
+}
+
+:root[data-appearance="dark"][data-palette],
+:root[data-appearance="dark"] [data-palette],
+[data-appearance="dark"] [data-palette] {
+  --card-tone-accent: color-mix(in srgb, var(--theme-accent-text) 68%, var(--text-secondary));
+  --progress-network: var(--theme-accent);
 }

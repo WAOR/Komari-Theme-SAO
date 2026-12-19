@@ -67,9 +67,12 @@ import { MiniNodeCard } from "./MiniNodeCard";
 import { NodeCard } from "./NodeCard";
 import { OverviewTrafficChart } from "./OverviewTrafficChart";
 import { ClusterHeatmap } from "./ClusterHeatmap";
+import { ClusterWorldMap } from "./ClusterWorldMap";
 import { NodeListView } from "./NodeListView";
 import {
   normalizeOverviewCards,
+  normalizeClusterFlipBackMode,
+  isWorldMapClusterMode,
   type NodeViewMode,
   type ClusterOverviewMode,
   type MatrixColorTheme,
@@ -243,6 +246,10 @@ const HomeOverviewCards = memo(function HomeOverviewCards({
   nameByUuid,
   clusterOverviewMode = "nodes",
   enableClusterFlip = true,
+  clusterFlipBackMode,
+  worldMapTintedModes = [],
+  selectedRegion,
+  onSelectRegion,
   matrixColorTheme = "default",
   matrixMockFill = true,
   matrixBootAnimation = true,
@@ -278,6 +285,10 @@ const HomeOverviewCards = memo(function HomeOverviewCards({
   nameByUuid: Map<string, string>;
   clusterOverviewMode?: ClusterOverviewMode;
   enableClusterFlip?: boolean;
+  clusterFlipBackMode?: ClusterOverviewMode;
+  worldMapTintedModes?: ("dotted" | "outline")[];
+  selectedRegion?: string;
+  onSelectRegion?: (regionCode: string) => void;
   matrixColorTheme?: MatrixColorTheme;
   matrixMockFill?: boolean;
   matrixBootAnimation?: boolean;
@@ -356,7 +367,10 @@ const HomeOverviewCards = memo(function HomeOverviewCards({
     );
   };
 
-  const isDefaultMatrix = clusterOverviewMode === "nodes";
+  const resolvedBackMode = normalizeClusterFlipBackMode(
+    clusterFlipBackMode,
+    clusterOverviewMode,
+  );
 
   // 趋势大盘面（Classic 模式：在线百分比、节点块/进度条、实时流量趋势图）
   const renderClassicClusterFace = () => (
@@ -521,6 +535,67 @@ const HomeOverviewCards = memo(function HomeOverviewCards({
     </div>
   );
 
+  // 全球地图面（点状地图 worldmap-dotted / 轮廓地图 worldmap-outline）
+  const renderWorldMapClusterFace = (mapStyle: "dotted" | "outline") => (
+    <div
+      className={`mao-progress-container${enableClusterFlip ? " is-flippable" : ""}`}
+      data-palette={matrixColorTheme || "default"}
+    >
+      <div className="mao-progress-head">
+        <div className="mao-progress-title-wrap">
+          <h3 className="mao-progress-title">
+            <Activity size={17} className="text-(--text-primary)" />
+            <span>集群状态</span>
+          </h3>
+          <p className="mao-progress-subtitle">
+            全球节点地理分布与在线状态
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          <span className={`mao-status-pill ${isAllHealthy ? "is-healthy" : "is-warning"}`}>
+            <span className="mao-status-dot" />
+            {isAllHealthy ? "状态健康" : overview.totalNodes === 0 ? "未连接" : `存在离线 (${overview.offlineNodes})`}
+          </span>
+          {bandwidthRating && (
+            <span
+              className="overview-card-rating is-bandwidth-badge"
+              data-rating-level={bandwidthRating.level}
+              title={`全站实时带宽评级: ${bandwidthRating.label}`}
+            >
+              <span className="mao-status-dot" />
+              {bandwidthRating.label}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="mao-cluster-body-wrap">
+        <div className="mao-cluster-pane">
+          <ClusterWorldMap
+            nodes={visibleNodes}
+            nameByUuid={nameByUuid}
+            onlinePct={onlinePct}
+            onlineNodes={overview.onlineNodes}
+            offlineNodes={overview.offlineNodes}
+            totalNodes={overview.totalNodes}
+            colorTheme={matrixColorTheme}
+            mapStyle={mapStyle}
+            enableTint={worldMapTintedModes.includes(mapStyle)}
+            selectedRegion={selectedRegion}
+            onSelectRegion={onSelectRegion}
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderClusterFace = (faceMode: ClusterOverviewMode) => {
+    if (faceMode === "nodes") return renderMatrixClusterFace();
+    if (faceMode === "worldmap-dotted") return renderWorldMapClusterFace("dotted");
+    if (faceMode === "worldmap-outline") return renderWorldMapClusterFace("outline");
+    return renderClassicClusterFace();
+  };
+
   return (
     <section
       className={`mao-dashboard-hero home-overview${dense ? " is-dense" : ""}`}
@@ -561,14 +636,10 @@ const HomeOverviewCards = memo(function HomeOverviewCards({
           className="mao-cluster-tilted-card"
           perspective={1300}
           backContent={
-            enableClusterFlip
-              ? isDefaultMatrix
-                ? renderClassicClusterFace()
-                : renderMatrixClusterFace()
-              : undefined
+            enableClusterFlip ? renderClusterFace(resolvedBackMode) : undefined
           }
         >
-          {isDefaultMatrix ? renderMatrixClusterFace() : renderClassicClusterFace()}
+          {renderClusterFace(clusterOverviewMode)}
         </TiltedCard>
       </div>
     </section>
@@ -1397,12 +1468,16 @@ export function NodeGrid() {
     }
   }, [regionOptions, selectedRegion]);
 
-  // 地区栏被配置关闭(热更新)时,清掉可能残留的地区筛选,否则会留下一个不可见的过滤条件。
+  // 地区栏与全球地图均未启用时,清掉可能残留的地区筛选,否则会留下一个不可见的过滤条件。
+  const hasWorldMapCluster =
+    themeSettings.showHomeOverview &&
+    (isWorldMapClusterMode(themeSettings.clusterOverviewMode) ||
+      (themeSettings.enableClusterFlip && isWorldMapClusterMode(themeSettings.clusterFlipBackMode)));
   useEffect(() => {
-    if (!themeSettings.showRegionBar && selectedRegion !== HOME_ALL_REGION) {
+    if (!themeSettings.showRegionBar && !hasWorldMapCluster && selectedRegion !== HOME_ALL_REGION) {
       setSelectedRegion(HOME_ALL_REGION);
     }
-  }, [themeSettings.showRegionBar, selectedRegion]);
+  }, [themeSettings.showRegionBar, hasWorldMapCluster, selectedRegion]);
 
   useEffect(() => {
     if (!themeSettings.showGroupTabs && selectedGroup !== HOME_ALL_GROUP) {
@@ -1517,6 +1592,10 @@ export function NodeGrid() {
           nameByUuid={nameByUuid}
           clusterOverviewMode={themeSettings.clusterOverviewMode}
           enableClusterFlip={themeSettings.enableClusterFlip}
+          clusterFlipBackMode={themeSettings.clusterFlipBackMode}
+          worldMapTintedModes={themeSettings.worldMapTintedModes}
+          selectedRegion={selectedRegion}
+          onSelectRegion={setSelectedRegion}
           matrixColorTheme={themeSettings.matrixColorTheme}
           matrixMockFill={themeSettings.matrixMockFill}
           matrixBootAnimation={themeSettings.matrixBootAnimation}

@@ -188,11 +188,13 @@
     transform 160ms ease,
     border-color 160ms ease;
 }
+
 .control-button:hover {
   background: color-mix(in srgb, var(--hover-bg-a) 72%, var(--surface-a));
   color: var(--text-primary);
   border-color: var(--border-strong);
 }
+
 .control-button:active {
   transform: scale(0.96);
 }
@@ -358,6 +360,7 @@
 }
 
 @media (max-width: 360px) {
+
   .floating-controls-row,
   .floating-controls-actions,
   .floating-controls .floating-controls-appearance {
@@ -390,6 +393,220 @@
   .setting-mode-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .setting-mode-cards.is-three-cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.setting-mode-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 集群状态大盘：清晰的步骤层级（正面 3 选 1 -> 翻转背面 2 选 1） */
+.setting-cluster-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.setting-cluster-step-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.setting-swap-faces-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--hairline);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.setting-swap-faces-btn:hover {
+  color: var(--accent-500);
+  border-color: color-mix(in srgb, var(--accent-500) 55%, var(--hairline));
+  background: color-mix(in srgb, var(--accent-500) 5%, var(--bg-card));
+}
+
+/* 3D 翻转背面 2 选 1 紧凑单选卡片 */
+.setting-flip-back-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .setting-flip-back-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.setting-flip-back-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--hairline);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.setting-flip-back-card:hover {
+  border-color: color-mix(in srgb, var(--accent-500) 45%, var(--hairline));
+  background: color-mix(in srgb, var(--accent-500) 4%, var(--surface-sunken));
+}
+
+.setting-flip-back-card[data-active="true"] {
+  background: color-mix(in srgb, var(--accent-500) 9%, var(--surface-sunken));
+  border-color: var(--accent-500);
+  box-shadow: 0 0 0 1px var(--accent-500);
+}
+
+.setting-flip-back-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setting-flip-back-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.setting-flip-back-card[data-active="true"] .setting-flip-back-title {
+  color: var(--accent-500);
+}
+
+.setting-flip-back-desc {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting-flip-back-card[data-active="true"] .setting-flip-back-desc {
+  color: var(--text-secondary);
+}
+
+.setting-flip-back-card:hover .setting-mode-card-radio {
+  border-color: color-mix(in srgb, var(--accent-500) 50%, var(--hairline));
+}
+
+.setting-flip-back-card[data-active="true"] .setting-mode-card-radio {
+  border-color: var(--accent-500);
+  background: var(--accent-500);
+}
+
+.setting-flip-back-card[data-active="true"] .setting-mode-card-radio-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* 平滑折叠容器（用于 3D 背面子区与「方格矩阵定制」面板的渐进式显隐） */
+.setting-collapsible-sub {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-top: -14px;
+  pointer-events: none;
+  transition: grid-template-rows 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms ease,
+    margin-top 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.setting-collapsible-sub[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 0;
+  pointer-events: auto;
+}
+
+.setting-collapsible-sub-inner {
+  overflow: hidden;
+  padding: 1px;
+  margin: -1px;
+}
+
+.setting-collapsible-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-top: -24px;
+  pointer-events: none;
+  transition: grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms ease,
+    margin-top 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.setting-collapsible-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 0;
+  pointer-events: auto;
+}
+
+.setting-collapsible-panel-inner {
+  overflow: hidden;
+  padding: 2px;
+  margin: -2px;
+}
+
+.setting-map-style-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--hairline) 90%, transparent);
+  background: color-mix(in srgb, var(--bg-card) 75%, transparent);
+  gap: 1px;
+}
+
+.setting-map-style-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 1px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.setting-map-style-btn:hover {
+  color: var(--text-primary);
+}
+
+.setting-map-style-btn[data-active="true"] {
+  background: color-mix(in srgb, var(--accent-500) 16%, transparent);
+  color: var(--accent-500);
 }
 
 .setting-mode-card {
@@ -1158,6 +1375,7 @@
   font-size: 13px;
   transition: color 160ms ease;
 }
+
 .instance-page-back:hover {
   color: var(--text-primary);
 }
@@ -1498,7 +1716,7 @@
   white-space: nowrap;
 }
 
-.instance-overview-multi > span {
+.instance-overview-multi>span {
   line-height: inherit;
 }
 
@@ -1512,11 +1730,9 @@
 
 .instance-progress-track.is-unlimited {
   background:
-    repeating-linear-gradient(
-      135deg,
+    repeating-linear-gradient(135deg,
       color-mix(in srgb, var(--text-tertiary) 28%, transparent) 0 6px,
-      color-mix(in srgb, var(--text-tertiary) 10%, transparent) 6px 12px
-    ),
+      color-mix(in srgb, var(--text-tertiary) 10%, transparent) 6px 12px),
     var(--progress-bg);
 }
 
@@ -1574,7 +1790,7 @@
   overflow-x: auto;
 }
 
-.instance-segmented.is-scrollable > button {
+.instance-segmented.is-scrollable>button {
   flex-shrink: 0;
 }
 
@@ -1635,11 +1851,11 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  .instance-segmented.is-even:has(> button:nth-child(5):last-child) > button {
+  .instance-segmented.is-even:has(> button:nth-child(5):last-child)>button {
     grid-column: span 2;
   }
 
-  .instance-segmented.is-even:has(> button:nth-child(5):last-child) > button:nth-child(n + 4) {
+  .instance-segmented.is-even:has(> button:nth-child(5):last-child)>button:nth-child(n + 4) {
     grid-column: span 3;
   }
 }
@@ -1816,11 +2032,9 @@
   border-radius: 16px;
   padding: 11px 12px;
   background:
-    linear-gradient(
-      180deg,
+    linear-gradient(180deg,
       color-mix(in srgb, var(--chart-accent, var(--progress-cpu)) 4%, var(--surface-elev) 96%) 0%,
-      color-mix(in srgb, var(--surface-elev) 94%, transparent) 100%
-    );
+      color-mix(in srgb, var(--surface-elev) 94%, transparent) 100%);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 10%, transparent),
     0 12px 28px -24px rgba(0, 0, 0, 0.45);
@@ -1835,11 +2049,9 @@
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--chart-accent, var(--progress-cpu)) 86%, transparent),
-    transparent
-  );
+  background: linear-gradient(90deg,
+      color-mix(in srgb, var(--chart-accent, var(--progress-cpu)) 86%, transparent),
+      transparent);
   opacity: 0.75;
 }
 
@@ -1896,6 +2108,7 @@
   from {
     clip-path: inset(0 100% 0 0);
   }
+
   to {
     clip-path: inset(0 0 0 0);
   }
@@ -2177,7 +2390,7 @@
   min-width: 0;
 }
 
-.setting-select > select {
+.setting-select>select {
   width: 100%;
   min-width: 0;
   padding: 8px 34px 8px 12px;
@@ -2189,8 +2402,8 @@
   box-shadow: none !important;
 }
 
-.setting-select > select:focus,
-.setting-select > select:focus-visible {
+.setting-select>select:focus,
+.setting-select>select:focus-visible {
   outline: none !important;
   outline-offset: 0 !important;
   box-shadow: none !important;
@@ -2319,10 +2532,12 @@
     transform: scale(0.9);
     opacity: 0.7;
   }
+
   60% {
     transform: scale(2.2);
     opacity: 0;
   }
+
   100% {
     transform: scale(2.2);
     opacity: 0;
@@ -2397,16 +2612,182 @@
 .theme-manage-guide-touch {
   display: none;
 }
+
 .theme-manage-guide-mouse {
   display: inline;
 }
 
-@media (pointer: coarse), (max-width: 640px) {
+@media (pointer: coarse),
+(max-width: 640px) {
   .theme-manage-guide-touch {
     display: inline;
   }
+
   .theme-manage-guide-mouse {
     display: none;
   }
 }
 
+
+/* ==========================================================================
+   集群状态大盘卡池 · 磨砂透白玻璃卡片（与上方 OverviewStatCard 1:1 质感统一）
+   ========================================================================== */
+
+.cluster-glass-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 92px;
+  height: 100%;
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
+  cursor: grab;
+  user-select: none;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease, opacity 160ms ease;
+}
+
+.cluster-glass-card:hover {
+  background: rgba(255, 255, 255, 0.74);
+  border-color: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 16px -3px rgba(0, 0, 0, 0.06);
+}
+
+.cluster-glass-card:active {
+  cursor: grabbing;
+}
+
+.cluster-glass-card.is-dragging {
+  opacity: 0.32;
+  transform: scale(0.96);
+}
+
+:root[data-appearance="dark"] .cluster-glass-card {
+  background: #1c1c1f;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.25);
+}
+
+:root[data-appearance="dark"] .cluster-glass-card:hover {
+  background: #232327;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.cluster-glass-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cluster-glass-card-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cluster-glass-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background: var(--theme-accent-surface, rgba(16, 185, 129, 0.12));
+  color: var(--theme-accent, #059669);
+  border: 1px solid var(--theme-accent-border, rgba(16, 185, 129, 0.22));
+}
+
+.cluster-glass-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cluster-glass-card-desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-tertiary);
+}
+
+.cluster-glass-role-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  background: var(--surface-sunken);
+  border: 1px solid var(--hairline);
+  white-space: nowrap;
+}
+
+.cluster-glass-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.cluster-glass-remove-btn:hover {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+/* 背面空槽（与磨砂卡片等高，中性克制不泛蓝） */
+.cluster-glass-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 92px;
+  height: 100%;
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px dashed var(--hairline);
+  background: rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+:root[data-appearance="dark"] .cluster-glass-empty {
+  background: rgba(255, 255, 255, 0.025);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.cluster-glass-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  border: 1px solid var(--hairline);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+}

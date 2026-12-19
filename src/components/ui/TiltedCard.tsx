@@ -1,11 +1,15 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import "./TiltedCard.css";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export interface TiltedCardProps {
   children: ReactNode;
@@ -47,6 +51,8 @@ const DEFAULT_IGNORE_SELECTORS = [
   ".mao-realtime-chart-card",
   ".mao-heatmap-wrap",
   ".mao-heatmap-cell",
+  ".mao-worldmap-stage",
+  ".mao-map-beacon",
   ".mao-node-block",
   ".mao-matrix-cell",
   ".mao-tooltip-content",
@@ -80,50 +86,63 @@ export const TiltedCard: React.FC<TiltedCardProps> = ({
   // 动时 3D：动画是否进行中（静止时完全卸载 3D 渲染上下文，彻底杜绝字体模糊发虚）
   const [isAnimating, setIsAnimating] = useState(false);
 
-  // 物理状态：进度 p 从 0 (正面) 到 1 (背面)
+  // 每次翻转始终从 0° 出发（当前可见面永远为 0°，目标面永远为 180°），
+  // 彻底消除 Chrome/Blink 从背面回翻时 body 与 back 同帧双 180° 跳变导致的 SVG 光点镜像闪烁。
+  const [flipSession, setFlipSession] = useState<{
+    outgoing: "front" | "back";
+    dir: 1 | -1;
+  }>(() => ({
+    outgoing: flipped ? "back" : "front",
+    dir: 1,
+  }));
+  const flipSessionRef = useRef(flipSession);
+
+  // 物理状态：单次翻转进度 p 从 0 (outgoing) 到 1 (incoming)
   const stateRef = useRef({
-    p: flipped ? 1 : 0,
+    p: 0,
     v: 0,
-    target: flipped ? 1 : 0,
+    target: 0,
   });
 
   const rafIdRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(0);
   const isFirstMountRef = useRef(true);
 
-  const updateTransform = useCallback((angleDeg: number) => {
+  const updateTransform = useCallback((p: number, dir: 1 | -1) => {
     const body = bodyRef.current;
     if (!body) return;
+    const angleDeg = p * 180 * dir;
+    const absAngle = Math.abs(angleDeg);
     body.style.transform = `rotateY(${angleDeg.toFixed(2)}deg)`;
 
     // 仿折叠屏“漫透融合”曲线：
-    // 45° ~ 80° 正面文字折线图柔和漫出 (1 -> 0)
+    // 45° ~ 80° 离场面文字折线图柔和漫出 (1 -> 0)
     // 80° ~ 100° 中线掠射角掠过时，两面高频文字均完全淡隐，唯留纯净科技卡片实体切过视线
-    // 100° ~ 135° 背面方格矩阵从基板中清透浮现 (0 -> 1)
-    let frontOpacity = 1;
-    let backOpacity = 1;
+    // 100° ~ 135° 入场面从基板中清透浮现 (0 -> 1)
+    let outgoingOpacity = 1;
+    let incomingOpacity = 1;
 
-    if (angleDeg <= 45) {
-      frontOpacity = 1;
-      backOpacity = 0;
-    } else if (angleDeg < 80) {
-      const t = (angleDeg - 45) / (80 - 45);
-      frontOpacity = 0.5 + 0.5 * Math.cos(t * Math.PI);
-      backOpacity = 0;
-    } else if (angleDeg <= 100) {
-      frontOpacity = 0;
-      backOpacity = 0;
-    } else if (angleDeg < 135) {
-      const t = (angleDeg - 100) / (135 - 100);
-      frontOpacity = 0;
-      backOpacity = 0.5 - 0.5 * Math.cos(t * Math.PI);
+    if (absAngle <= 45) {
+      outgoingOpacity = 1;
+      incomingOpacity = 0;
+    } else if (absAngle < 80) {
+      const t = (absAngle - 45) / (80 - 45);
+      outgoingOpacity = 0.5 + 0.5 * Math.cos(t * Math.PI);
+      incomingOpacity = 0;
+    } else if (absAngle <= 100) {
+      outgoingOpacity = 0;
+      incomingOpacity = 0;
+    } else if (absAngle < 135) {
+      const t = (absAngle - 100) / (135 - 100);
+      outgoingOpacity = 0;
+      incomingOpacity = 0.5 - 0.5 * Math.cos(t * Math.PI);
     } else {
-      frontOpacity = 0;
-      backOpacity = 1;
+      outgoingOpacity = 0;
+      incomingOpacity = 1;
     }
 
-    body.style.setProperty("--tc-front-opacity", frontOpacity.toFixed(3));
-    body.style.setProperty("--tc-back-opacity", backOpacity.toFixed(3));
+    body.style.setProperty("--tc-outgoing-opacity", outgoingOpacity.toFixed(3));
+    body.style.setProperty("--tc-incoming-opacity", incomingOpacity.toFixed(3));
   }, []);
 
   const tick = useCallback((time: number) => {
@@ -133,26 +152,30 @@ export const TiltedCard: React.FC<TiltedCardProps> = ({
     lastTimeRef.current = time;
 
     const s = stateRef.current;
+    const session = flipSessionRef.current;
 
-    // 阻尼弹簧步进：s.p 从 0 (正面) 平滑演进至 1 (背面)
+    // 阻尼弹簧步进：s.p 从 0 (outgoing) 平滑演进至 1 (incoming)
     // 采用高品质阻尼参数 (omega=14, zeta=0.88)，运动轻快灵动且收尾稳健
     [s.p, s.v] = stepSpring(s.p, s.v, s.target, 14, 0.88, dt);
 
-    // 严禁中间角度突变！纯单调连续角度：0deg -> 180deg，硬件级背向剔除
-    const angleDeg = s.p * 180;
-    updateTransform(angleDeg);
+    updateTransform(s.p, session.dir);
 
-    const isBackFacing = s.p > 0.5;
+    const showingIncoming = s.p > 0.5;
+    const currentFace: "front" | "back" = showingIncoming
+      ? session.outgoing === "front"
+        ? "back"
+        : "front"
+      : session.outgoing;
+    const isBackFacing = currentFace === "back";
     if (isBackFacing !== wasBackRef.current) {
       wasBackRef.current = isBackFacing;
-      setFaceFacing(isBackFacing ? "back" : "front");
+      setFaceFacing(currentFace);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("sao:cluster-flip"));
       }
     }
 
-    // 斩断弹簧长尾（消除传统弹簧尾端长达 0.5 秒的肉眼不可见微小蠕动）：
-    // 当旋转到达 99.8%（残余角度 < 0.25°）且角速度已平稳衰减时，立刻精准落定
+    // 斩断弹簧长尾：当旋转到达 99.8%（残余角度 < 0.25°）且角速度已平稳衰减时，立刻精准落定
     const diff = Math.abs(s.p - s.target);
     const absV = Math.abs(s.v);
     const isSettled =
@@ -163,11 +186,10 @@ export const TiltedCard: React.FC<TiltedCardProps> = ({
     if (!isSettled) {
       rafIdRef.current = requestAnimationFrame(tick);
     } else {
-      // 达到终点：精准锁定在 0deg 或 180deg，卡片停稳瞬间无缝同步切换为 2D 极清文本
-      s.p = s.target;
+      s.p = 0;
       s.v = 0;
+      s.target = 0;
       rafIdRef.current = null;
-      updateTransform(s.target * 180);
       setIsAnimating(false);
 
       if (typeof window !== "undefined") {
@@ -179,15 +201,25 @@ export const TiltedCard: React.FC<TiltedCardProps> = ({
 
   const startAnimation = useCallback(() => {
     setIsAnimating(true);
-    const body = bodyRef.current;
-    if (body) {
-      body.style.transform = `rotateY(${(stateRef.current.p * 180).toFixed(2)}deg)`;
-    }
     if (rafIdRef.current === null) {
       lastTimeRef.current = performance.now();
       rafIdRef.current = requestAnimationFrame(tick);
     }
   }, [tick]);
+
+  // 与 .is-animating 类名同帧同步 3D transform：
+  // 动画开始时永远从 0° 起步，落定瞬间原子清除 inline transform 退回纯粹 2D 渲染
+  useIsomorphicLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    if (isAnimating) {
+      updateTransform(stateRef.current.p, flipSessionRef.current.dir);
+    } else {
+      body.style.transform = "";
+      body.style.removeProperty("--tc-outgoing-opacity");
+      body.style.removeProperty("--tc-incoming-opacity");
+    }
+  }, [isAnimating, updateTransform]);
 
   // 同步 targetFlip
   useEffect(() => {
@@ -195,7 +227,24 @@ export const TiltedCard: React.FC<TiltedCardProps> = ({
       isFirstMountRef.current = false;
       return;
     }
-    stateRef.current.target = flipped ? 1 : 0;
+    const targetFace: "front" | "back" = flipped ? "back" : "front";
+    if (rafIdRef.current !== null) {
+      // 动画中途再次点击：直接在当前会话内反向回弹
+      stateRef.current.target = targetFace === flipSessionRef.current.outgoing ? 0 : 1;
+    } else {
+      // 静止态新发起翻转：以当前可见面作为 0° outgoing 面，目标面作为 180° incoming 面
+      const outgoing: "front" | "back" = wasBackRef.current ? "back" : "front";
+      if (outgoing === targetFace) return;
+      const nextSession = {
+        outgoing,
+        dir: (targetFace === "back" ? 1 : -1) as 1 | -1,
+      };
+      flipSessionRef.current = nextSession;
+      setFlipSession(nextSession);
+      stateRef.current.p = 0;
+      stateRef.current.v = 0;
+      stateRef.current.target = 1;
+    }
     startAnimation();
   }, [flipped, startAnimation]);
 
@@ -233,7 +282,7 @@ export const TiltedCard: React.FC<TiltedCardProps> = ({
         <div
           className={`tilted-card__face tilted-card__front ${
             faceFacing === "front" ? "is-active-face" : "is-hidden-face"
-          }`}
+          } ${flipSession.outgoing === "front" ? "is-outgoing-face" : "is-incoming-face"}`}
         >
           {children}
         </div>
@@ -243,7 +292,7 @@ export const TiltedCard: React.FC<TiltedCardProps> = ({
           <div
             className={`tilted-card__face tilted-card__back ${
               faceFacing === "back" ? "is-active-face" : "is-hidden-face"
-            }`}
+            } ${flipSession.outgoing === "back" ? "is-outgoing-face" : "is-incoming-face"}`}
           >
             {backContent}
           </div>

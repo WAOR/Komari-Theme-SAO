@@ -641,32 +641,75 @@ async function queryPingMetricStatsPayload(
     const earlyObj = (
       window as unknown as {
         __EARLY_DATA__?: {
-          yesterday_ping?: Promise<unknown> | null;
+          yesterday_ping?:
+            | { hours: number; taskIds?: number[]; promise: Promise<unknown> }
+            | Promise<unknown>
+            | null;
         };
       }
     ).__EARLY_DATA__;
 
-    if (earlyObj?.yesterday_ping) {
-      const earlyPromise = earlyObj.yesterday_ping;
-      earlyObj.yesterday_ping = null;
-      try {
-        const json = await waitForSharedRequest(
-          earlyPromise,
-          options?.signal,
-          remainingRequestTimeout(deadline),
-        );
-        if (options?.signal?.aborted) {
-          throw new DOMException("The operation was aborted.", "AbortError");
-        }
-        if (json && typeof json === "object" && "result" in json) {
-          const parsed = PingMetricStatsResponseSchema.safeParse((json as { result: unknown }).result);
-          if (parsed.success) {
-            pingMetricStatsApiAvailable = true;
-            return parsed.data;
+    const earlyPing = earlyObj?.yesterday_ping;
+    if (earlyPing) {
+      const earlyHours =
+        typeof earlyPing === "object" && "hours" in earlyPing && typeof earlyPing.hours === "number"
+          ? earlyPing.hours
+          : null;
+      const earlyTaskIds =
+        typeof earlyPing === "object" && "taskIds" in earlyPing && Array.isArray(earlyPing.taskIds)
+          ? earlyPing.taskIds
+          : null;
+      const earlyPromise =
+        typeof earlyPing === "object" && "promise" in earlyPing
+          ? earlyPing.promise
+          : (earlyPing as Promise<unknown>);
+
+      const requestedHours = typeof params.hours === "number" ? params.hours : null;
+      const requestedTaskIds = Array.isArray(params.task_ids)
+        ? (params.task_ids as unknown[]).filter((id): id is number => typeof id === "number")
+        : null;
+      const isHoursMatch = earlyHours != null && requestedHours === earlyHours;
+      const isTasksMatch =
+        params.task_id == null &&
+        requestedTaskIds != null &&
+        requestedTaskIds.length > 0 &&
+        earlyTaskIds != null &&
+        requestedTaskIds.every((id) => earlyTaskIds.includes(id));
+
+      if (isHoursMatch && isTasksMatch && earlyPromise) {
+        earlyObj.yesterday_ping = null;
+        try {
+          const json = await waitForSharedRequest(
+            earlyPromise,
+            options?.signal,
+            remainingRequestTimeout(deadline),
+          );
+          if (options?.signal?.aborted) {
+            throw new DOMException("The operation was aborted.", "AbortError");
           }
+          if (json && typeof json === "object" && "result" in json) {
+            const parsed = PingMetricStatsResponseSchema.safeParse((json as { result: unknown }).result);
+            if (parsed.success) {
+              pingMetricStatsApiAvailable = true;
+              const taskSet = new Set(requestedTaskIds);
+              const entitySet =
+                Array.isArray(params.entity_ids) && params.entity_ids.length > 0
+                  ? new Set(params.entity_ids as string[])
+                  : null;
+              return {
+                ...parsed.data,
+                stats: parsed.data.stats.filter((item) => {
+                  const taskId = Number.parseInt(String(item.task_id), 10);
+                  if (!taskSet.has(taskId)) return false;
+                  if (entitySet && !entitySet.has(item.entity_id)) return false;
+                  return true;
+                }),
+              };
+            }
+          }
+        } catch (err) {
+          if (options?.signal?.aborted) throw err;
         }
-      } catch (err) {
-        if (options?.signal?.aborted) throw err;
       }
     }
   }
